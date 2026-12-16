@@ -3,7 +3,7 @@
 > **《学园激斗事件簿》**（英文名 Zytter）是基于《黑之洗礼》世界观的一对一回合制对战游戏。
 > 原版由 **Team Zy** 开发、2019 年 12 月发布，后续由 **叶子（yeziuku）** 维护，2021 年 9 月停止维护并闭源，最终公开版本为 **v2.0beta（20210702）**。
 >
-> 本项目由原版开发成员兼后续维护者**叶子**主持重制：**Godot 4.7 (C#) 客户端 + ASP.NET Core 8 SignalR 权威服务器 + SQLite/EF Core**，保留原版全部玩法规则（英雄、技能、Buff、商店、匹配、回合战斗、排行榜）。《学园激斗事件簿》现已列入[红芽计划（Project Redbud）](https://redbud.fun)，游戏设计说明与历史更新日志见[红芽百科](https://wiki.wrss.org/学园激斗事件簿)。
+> 本项目由原版开发成员兼后续维护者**叶子**主持重制：**Godot 4.8 (C#) 客户端 + ASP.NET Core 10 SignalR 权威服务器 + SQLite/EF Core 10**，保留原版全部玩法规则（英雄、技能、Buff、商店、匹配、回合战斗、排行榜）。《学园激斗事件簿》现已列入[红芽计划（Project Redbud）](https://redbud.fun)，游戏设计说明与历史更新日志见[红芽百科](https://wiki.wrss.org/学园激斗事件簿)。
 
 ## 游戏规则
 
@@ -119,12 +119,12 @@
 # 1. 启动服务器（首次运行自动迁移 SQLite 数据库）
 dotnet run --project src/Zytter.Server          # 监听 http://0.0.0.0:17717
 
-# 2. 启动客户端（Godot 4.7 Mono）
-& ".\Godot_v4.7-stable_mono_win64.exe" --path src\Zytter.Client
+# 2. 启动客户端（Godot 4.8 Mono，位于 ..\Godot）
+& "..\Godot\Godot_v4.8-stable_mono_win64.exe" --path src\Zytter.Client
 
 # 3. 无头机器人对战（自动化验证，两个终端各开一个；第二实例加 -- --nobgm 静音）
-& ".\Godot_v4.7-stable_mono_win64_console.exe" --path src\Zytter.Client --headless -- --bot --botname=botA
-& ".\Godot_v4.7-stable_mono_win64_console.exe" --path src\Zytter.Client --headless -- --bot --botname=botB
+& "..\Godot\Godot_v4.8-stable_mono_win64_console.exe" --path src\Zytter.Client --headless -- --bot --botname=botA
+& "..\Godot\Godot_v4.8-stable_mono_win64_console.exe" --path src\Zytter.Client --headless -- --bot --botname=botB
 
 # 或一键脚本（自动双开，第二个窗口静音）
 play-two-clients.bat

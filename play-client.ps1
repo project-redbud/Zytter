@@ -4,7 +4,8 @@
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
-$godot = "Godot_v4.7-stable_mono_win64.exe"
+$godot = Join-Path $root "Godot_v4.8-stable_mono_win64.exe"
+if (-not (Test-Path $godot)) { $godot = Join-Path (Split-Path -Parent $root) "Godot\Godot_v4.8-stable_mono_win64.exe" }
 $project = Join-Path $root "src\Zytter.Client"
 
 if (-not (Test-Path $godot)) {

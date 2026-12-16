@@ -3,7 +3,8 @@ rem Open TWO Zytter client windows at once (server must be running).
 rem Window 1 plays BGM/sound; window 2 is launched with --nobgm to avoid overlapping audio.
 rem Log in with two DIFFERENT accounts in the two windows, then both press "match".
 
-set GODOT=Godot_v4.7-stable_mono_win64.exe
+set GODOT=..\Godot\Godot_v4.8-stable_mono_win64.exe
+if exist "Godot_v4.8-stable_mono_win64.exe" set GODOT=Godot_v4.8-stable_mono_win64.exe
 set PROJECT=src\Zytter.Client
 
 if not exist "%GODOT%" (

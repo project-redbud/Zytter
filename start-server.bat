@@ -6,5 +6,5 @@ rem The two clients MUST log in with two DIFFERENT accounts.
 
 cd src\Zytter.Server
 dotnet build
-cd bin\Debug\net8.0
+cd bin\Debug\net10.0
 Zytter.Server.exe

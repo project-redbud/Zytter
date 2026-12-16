@@ -9,9 +9,9 @@ $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 
 $csproj = Join-Path $root "src\Zytter.Client\Zytter.Client.csproj"
 $content = @"
-<Project Sdk=""Godot.NET.Sdk/4.7.0"">
+<Project Sdk=""Godot.NET.Sdk/4.8.0"">
   <PropertyGroup>
-    <TargetFramework>net8.0</TargetFramework>
+    <TargetFramework>net10.0</TargetFramework>
     <EnableDynamicLoading>true</EnableDynamicLoading>
     <RootNamespace>Zytter.Client</RootNamespace>
     <Nullable>enable</Nullable>
@@ -19,7 +19,7 @@ $content = @"
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include=""..\Zytter.Core\Zytter.Core.csproj"" />
-    <PackageReference Include=""Microsoft.AspNetCore.SignalR.Client"" Version=""8.0.30"" />
+    <PackageReference Include=""Microsoft.AspNetCore.SignalR.Client"" Version=""10.0.14"" />
   </ItemGroup>
 </Project>
 "@
