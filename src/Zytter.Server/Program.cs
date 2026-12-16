@@ -6,6 +6,7 @@ using Zytter.Server.Features.Ai;
 using Zytter.Server.Features.Battle;
 using Zytter.Server.Features.Drafting;
 using Zytter.Server.Features.Matchmaking;
+using Zytter.Server.Features.Records;
 using Zytter.Server.Features.Season;
 using Zytter.Server.Hubs;
 using Zytter.Server.Persistence;
@@ -52,6 +53,7 @@ await using (var scope = app.Services.CreateAsyncScope())
 }
 
 app.MapHealthChecks("/health");
+app.MapRecordEndpoints();
 
 // 服务器信息（主界面 "[版本] 服务器名" 状态栏，复刻原版 Config.dig；赛季时间供赛季界面展示）
 app.MapGet("/info", (IConfiguration config) => Results.Ok(new

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.SignalR;
 using Zytter.Core.Battle;
+using Zytter.Core.Common;
 using Zytter.Core.Data;
 using Zytter.Server.Features.Accounts;
 using Zytter.Server.Features.Battle;
@@ -136,7 +137,15 @@ public sealed class BattleHub : Hub
     public async Task Surrender(string token)
     {
         var (room, side) = await ResolveAsync(token);
-        room.WithSession(s => s.Execute(new SurrenderCommand(side)));
+        try
+        {
+            room.WithSession(s => s.Execute(new SurrenderCommand(side)));
+        }
+        catch (RuleViolationException ex) when (ex.Reason == "surrender_too_early")
+        {
+            var session = room.Session;
+            throw new HubException($"第 {session.Config.SurrenderMinRound} 回合起才可投降");
+        }
         await Task.CompletedTask;
     }
 

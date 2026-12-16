@@ -16,7 +16,9 @@ public sealed class BattleRegistry
         CreateWithId(Guid.NewGuid(), accountA, accountB, rosterA, rosterB);
 
     /// <summary>以既有房间 ID 创建对局（禁选完成后沿用匹配房间 ID）。</summary>
-    public BattleRoom CreateWithId(Guid roomId, long accountA, long accountB, IReadOnlyList<int> rosterA, IReadOnlyList<int> rosterB)
+    public BattleRoom CreateWithId(Guid roomId, long accountA, long accountB, IReadOnlyList<int> rosterA, IReadOnlyList<int> rosterB,
+        IReadOnlyList<int>? bansA = null, IReadOnlyList<int>? bansB = null,
+        IReadOnlyList<int>? picksA = null, IReadOnlyList<int>? picksB = null)
     {
         var catalog = GameDataCatalog.LoadDefault();
         var config = new BattleConfig();
@@ -31,6 +33,10 @@ public sealed class BattleRegistry
             AccountA = accountA,
             AccountB = accountB,
             Session = session,
+            BansA = bansA ?? Array.Empty<int>(),
+            BansB = bansB ?? Array.Empty<int>(),
+            PicksA = picksA ?? rosterA,
+            PicksB = picksB ?? rosterB,
         };
 
         session.EventEmitted += room.Capture;

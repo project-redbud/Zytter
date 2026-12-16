@@ -201,9 +201,20 @@ horizontal_alignment = 1
 theme_override_font_sizes/font_size = 15
 theme_override_colors/font_color = Color(0.55, 0.45, 0.55, 1)
 
-[node name="Back" type="Button" parent="Root"]
-unique_name_in_owner = true
+[node name="Buttons" type="HBoxContainer" parent="Root"]
 layout_mode = 2
 size_flags_horizontal = 4
+theme_override_constants/separation = 12
+
+[node name="History" type="Button" parent="Root/Buttons"]
+unique_name_in_owner = true
 custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+text = "历史战绩"
+tooltip_text = "查看历史对局记录（原版 Records 界面）"
+
+[node name="Back" type="Button" parent="Root/Buttons"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
 text = "关 闭"

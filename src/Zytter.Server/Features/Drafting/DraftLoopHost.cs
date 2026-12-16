@@ -71,7 +71,8 @@ public sealed class DraftLoopHost : BackgroundService
                 {
                     if (_draftOwners.TryGetValue(draft.RoomId, out var owner))
                     {
-                        _battles.CreateWithId(draft.RoomId, owner.AccountA, owner.AccountB, result.RosterA, result.RosterB);
+                        _battles.CreateWithId(draft.RoomId, owner.AccountA, owner.AccountB, result.RosterA, result.RosterB,
+                            draft.BansA, draft.BansB, draft.PicksA, draft.PicksB);
                         _logger.LogInformation("禁选 {RoomId} 完成，对局已创建：A={RosterA} B={RosterB}",
                             draft.RoomId, string.Join(",", result.RosterA), string.Join(",", result.RosterB));
                     }

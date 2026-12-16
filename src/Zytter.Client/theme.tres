@@ -107,6 +107,87 @@ corner_radius_top_right = 10
 corner_radius_bottom_right = 10
 corner_radius_bottom_left = 10
 
+[sub_resource type="StyleBoxFlat" id="tooltip_panel"]
+content_margin_left = 12.0
+content_margin_top = 8.0
+content_margin_right = 12.0
+content_margin_bottom = 8.0
+bg_color = Color(1, 0.975, 0.985, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.55, 0.68, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="tree_panel"]
+content_margin_left = 10.0
+content_margin_top = 8.0
+content_margin_right = 10.0
+content_margin_bottom = 8.0
+bg_color = Color(1, 0.985, 0.99, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.72, 0.8, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[sub_resource type="StyleBoxFlat" id="tree_title"]
+content_margin_left = 8.0
+content_margin_top = 5.0
+content_margin_right = 8.0
+content_margin_bottom = 5.0
+bg_color = Color(1, 0.94, 0.96, 1)
+border_width_bottom = 1
+border_color = Color(0.95, 0.72, 0.8, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+
+[sub_resource type="StyleBoxFlat" id="tree_title_hover"]
+content_margin_left = 8.0
+content_margin_top = 5.0
+content_margin_right = 8.0
+content_margin_bottom = 5.0
+bg_color = Color(1, 0.88, 0.92, 1)
+border_width_bottom = 1
+border_color = Color(0.95, 0.6, 0.72, 1)
+corner_radius_top_left = 6
+corner_radius_top_right = 6
+
+[sub_resource type="StyleBoxEmpty" id="tree_focus"]
+
+[sub_resource type="StyleBoxFlat" id="tree_selected"]
+bg_color = Color(1, 0.87, 0.92, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="slider_track"]
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.94, 0.86, 0.9, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[sub_resource type="StyleBoxFlat" id="slider_fill"]
+content_margin_top = 4.0
+content_margin_bottom = 4.0
+bg_color = Color(0.93, 0.45, 0.62, 1)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
 [resource]
 default_font_size = 16
 Button/colors/font_color = Color(0.36, 0.24, 0.33, 1)
@@ -132,3 +213,18 @@ RichTextLabel/colors/default_color = Color(0.32, 0.22, 0.3, 1)
 Tree/colors/font_color = Color(0.32, 0.22, 0.3, 1)
 Tree/colors/title_button_color = Color(0.36, 0.24, 0.33, 1)
 Tree/colors/selected = Color(1, 0.88, 0.92, 1)
+TooltipLabel/colors/font_color = Color(0.24, 0.15, 0.22, 1)
+TooltipLabel/font_sizes/font_size = 15
+TooltipPanel/styles/panel = SubResource("tooltip_panel")
+Tree/colors/font_selected_color = Color(0.32, 0.22, 0.3, 1)
+Tree/colors/guide_color = Color(0.94, 0.84, 0.89, 0.5)
+Tree/styles/focus = SubResource("tree_focus")
+Tree/styles/panel = SubResource("tree_panel")
+Tree/styles/selected = SubResource("tree_selected")
+Tree/styles/selected_focus = SubResource("tree_selected")
+Tree/styles/title_button_hover = SubResource("tree_title_hover")
+Tree/styles/title_button_normal = SubResource("tree_title")
+Tree/styles/title_button_pressed = SubResource("tree_title_hover")
+HSlider/styles/grabber_area = SubResource("slider_fill")
+HSlider/styles/grabber_area_highlight = SubResource("slider_fill")
+HSlider/styles/slider = SubResource("slider_track")

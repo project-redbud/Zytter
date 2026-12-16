@@ -38,6 +38,7 @@ public class AppDbContext : DbContext
         {
             e.HasKey(x => x.Id);
             e.Property(x => x.CreatedAt).HasDefaultValueSql("CURRENT_TIMESTAMP");
+            e.HasIndex(x => x.RoomId);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.WinnerAccountId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.LoserAccountId).OnDelete(DeleteBehavior.SetNull);
         });

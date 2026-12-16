@@ -38,12 +38,22 @@ public partial class Battle : Control
     private Button _confirm = null!;
     private Button _skip = null!;
     private Button _surrender = null!;
+
+    /// <summary>规则常量（与服务器 BattleConfig 默认值一致）：投降最早可用的回合数。</summary>
+    private static readonly BattleConfig SurrenderRule = new();
     private Button _itemBoxBtn = null!;
     private PanelContainer _shopPanel = null!;
     private PanelContainer _itemBoxPanel = null!;
     private PanelContainer _crystalPanel = null!;
     private PanelContainer _chainQPanel = null!;
     private GridContainer _shopItems = null!;
+    private TextureRect _shopPreviewIcon = null!;
+    private Label _shopPreviewName = null!;
+    private Label _shopPreviewMeta = null!;
+    private Label _shopPreviewDesc = null!;
+    private Button _shopConfirmBuy = null!;
+    private int _selectedShopItemId;
+    private bool _shopBuying;
     private VBoxContainer _items = null!;
     private Label _shopTitle = null!;
     private LineEdit _chatInput = null!;
@@ -164,6 +174,12 @@ public partial class Battle : Control
         _crystalPanel = GetNode<PanelContainer>("%CrystalPanel");
         _chainQPanel = GetNode<PanelContainer>("%ChainQPanel");
         _shopItems = GetNode<GridContainer>("%ShopItems");
+        _shopPreviewIcon = GetNode<TextureRect>("%ShopPreviewIcon");
+        _shopPreviewName = GetNode<Label>("%ShopPreviewName");
+        _shopPreviewMeta = GetNode<Label>("%ShopPreviewMeta");
+        _shopPreviewDesc = GetNode<Label>("%ShopPreviewDesc");
+        _shopConfirmBuy = GetNode<Button>("%ShopConfirmBuy");
+        _shopConfirmBuy.Pressed += () => _ = ConfirmBuyAsync();
         _items = GetNode<VBoxContainer>("%Items");
         _shopTitle = GetNode<Label>("%ShopTitle");
         _chatInput = GetNode<LineEdit>("%ChatInput");
@@ -181,6 +197,8 @@ public partial class Battle : Control
         GetNode<Button>("%ConfirmYes").Pressed += OnConfirmYes;
         GetNode<Button>("%ConfirmNo").Pressed += () => { _confirmPanel.Visible = false; _pendingConfirm = ""; };
 
+        SettingsButton.Attach(this, 34, 10, 10); // 仅右上角叠加，不改动原界面 Root 布局（顶栏已留 34px 占位）
+
         _log.BbcodeEnabled = true;
 
         _attack.TooltipText = "普通攻击：造成 攻击力 − 对方护甲×(1−物穿) 的物理伤害（可被闪避）";
@@ -192,6 +210,7 @@ public partial class Battle : Control
         _confirm.Pressed += OnConfirmPressed;
         _skip.Pressed += OnSkipPressed;
         _surrender.Pressed += OnSurrenderPressed;
+        _surrender.Disabled = true; // 第 SurrenderMinRound 回合起才可投降
         _itemBoxBtn.Pressed += OnItemBoxToggle;
         _chatSend.Pressed += () => _ = SendChatAsync();
         _chatInput.TextSubmitted += text => { _ = SendChatAsync(); };
@@ -268,7 +287,12 @@ public partial class Battle : Control
 
     private void OnSurrenderPressed()
     {
-        GetNode<Label>("%ConfirmLabel").Text = "确定要投降认负吗？（第 13 回合起可投降）";
+        if (_roundNumber < SurrenderRule.SurrenderMinRound)
+        {
+            AppendLog($"第 {SurrenderRule.SurrenderMinRound} 回合起才可投降。", "gold");
+            return;
+        }
+        GetNode<Label>("%ConfirmLabel").Text = $"确定要投降认负吗？（第 {SurrenderRule.SurrenderMinRound} 回合起可投降）";
         _pendingConfirm = "surrender";
         _confirmPanel.Visible = true;
     }
@@ -467,6 +491,7 @@ public partial class Battle : Control
                 break;
             case RoundStartedEvent round:
                 _roundNumber = round.Round;
+                _surrender.Disabled = round.Round < SurrenderRule.SurrenderMinRound;
                 _roundLabel.Text = $"第 {round.Round} / {round.RoundLimit} 回合";
                 AppendLog($"━━━ 第 {round.Round} / {round.RoundLimit} 回合 ━━━", "gold");
                 break;
@@ -744,7 +769,7 @@ public partial class Battle : Control
                     SetActionsEnabled(false);
                     _crystalPanel.Visible = false;
                     _shopPanel.Visible = false;
-                    ShowResultPanel(ended);
+                    OpenSettlement(ended);
                 }
                 break;
         }
@@ -854,14 +879,14 @@ public partial class Battle : Control
 
     // ==================== 商店 ====================
 
-    /// <summary>重建商店：原版式纯图标网格（按物品 ID 顺序，悬停显示名称/价格/说明）。</summary>
+    /// <summary>重建商店：左侧纯图标网格，点击物品先在右侧预览名称/价格/说明，再点【确定】购买。</summary>
     private void RebuildShopPanel()
     {
         foreach (var child in _shopItems.GetChildren())
             child.QueueFree();
 
         var gold = _units[_mySide].Gold;
-        _shopTitle.Text = $"学园商店（当前金币：{gold}）";
+        _shopTitle.Text = $"学园商店（金币 {gold}，剩余 {Math.Max(0, Math.Ceiling(_phaseRemaining)):0} 秒）";
 
         // 原版顺序：消耗品（1~12）在前，装备（13~27）在后
         foreach (var item in _catalog.Items.Values.OrderBy(i => i.Id))
@@ -880,21 +905,64 @@ public partial class Battle : Control
             else
                 button.Text = item.Name;
             int itemId = item.Id;
-            button.Pressed += () => _ = BuyItemAsync(itemId);
+            button.Pressed += () => ShowShopItem(itemId);
             _shopItems.AddChild(button);
         }
+
+        ResetShopPreview();
     }
 
-    private async Task BuyItemAsync(int itemId)
+    /// <summary>清空商店右侧预览（关闭/刷新/购买完成后调用）。</summary>
+    private void ResetShopPreview()
     {
+        _selectedShopItemId = 0;
+        _shopPreviewIcon.Texture = null;
+        _shopPreviewName.Text = "物品预览";
+        _shopPreviewMeta.Text = "";
+        _shopPreviewDesc.Text = "点击左侧物品查看预览与说明。";
+        _shopConfirmBuy.Disabled = true;
+    }
+
+    /// <summary>选中商店物品：仅预览，不直接购买；金币足够时启用【确定】。</summary>
+    private void ShowShopItem(int itemId)
+    {
+        var def = _catalog.GetItem(itemId);
+        _selectedShopItemId = itemId;
+        string iconPath = Net.ItemIcon(itemId);
+        _shopPreviewIcon.Texture = ResourceLoader.Exists(iconPath) ? GD.Load<Texture2D>(iconPath) : null;
+        _shopPreviewName.Text = def.Name;
+
+        string kind = def.Kind == ItemKind.Consumable ? "消耗品" : "装备";
+        int owned = _box.GetValueOrDefault(itemId);
+        string ownedText = owned > 0 ? $" ｜ 已有 {owned} 件" : "";
+        int gold = _units[_mySide].Gold;
+        bool affordable = gold >= def.Gold;
+        _shopPreviewMeta.Text = $"{def.Gold} 金币 ｜ {kind}{ownedText}" + (affordable ? "" : " ｜ 金币不足");
+        _shopPreviewDesc.Text = def.Describe;
+        _shopConfirmBuy.Disabled = !affordable || _shopBuying;
+    }
+
+    private async Task ConfirmBuyAsync()
+    {
+        if (_selectedShopItemId <= 0 || _shopBuying) return;
+        int itemId = _selectedShopItemId;
+        var def = _catalog.GetItem(itemId);
+        if (_units[_mySide].Gold < def.Gold)
+            return;
+
+        _shopBuying = true;
+        _shopConfirmBuy.Disabled = true;
         try
         {
             await Net.Instance.Battle!.InvokeAsync("BuyItem", Net.Instance.Token, itemId);
+            _shopBuying = false;
             RebuildShopPanel();
         }
         catch (Exception ex)
         {
+            _shopBuying = false;
             AppendLog($"购买失败：{ex.Message}", "red");
+            ShowShopItem(itemId);
         }
     }
 
@@ -1087,6 +1155,28 @@ public partial class Battle : Control
     }
 
     /// <summary>对局结束战绩表（参考原版 BalanceGame 结算窗口）。</summary>
+    /// <summary>弹出复刻原版 BalanceGame 的结算窗口（读取服务器权威结算数据：ELO±/Rating/ADR/PICK/BAN）。</summary>
+    private void OpenSettlement(BattleEndedEvent ended)
+    {
+        var scene = ResourceLoader.Exists("res://scenes/Settlement.tscn")
+            ? ResourceLoader.Load<PackedScene>("res://scenes/Settlement.tscn")
+            : null;
+        if (scene?.Instantiate() is SettlementWindow win)
+        {
+            win.Name = "SettlementWindow";
+            win.RoomId = Net.Instance.RoomId;
+            win.Token = Net.Instance.Token;
+            win.MySide = _mySide;
+            win.Exclusive = true;
+            AddChild(win);
+            win.PopupCentered();
+        }
+        else
+        {
+            ShowResultPanel(ended);
+        }
+    }
+
     private void ShowResultPanel(BattleEndedEvent ended)
     {
         var enemySide = _mySide == "A" ? "B" : "A";

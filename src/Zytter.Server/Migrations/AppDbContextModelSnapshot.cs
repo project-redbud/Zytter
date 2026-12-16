@@ -15,7 +15,7 @@ namespace Zytter.Server.Migrations
         protected override void BuildModel(ModelBuilder modelBuilder)
         {
 #pragma warning disable 612, 618
-            modelBuilder.HasAnnotation("ProductVersion", "8.0.30");
+            modelBuilder.HasAnnotation("ProductVersion", "10.0.14");
 
             modelBuilder.Entity("Zytter.Server.Persistence.Account", b =>
                 {
@@ -25,6 +25,13 @@ namespace Zytter.Server.Migrations
 
                     b.Property<int>("BestElo")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("BestRank")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("BestRating")
+                        .HasColumnType("REAL");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("TEXT");
@@ -44,6 +51,9 @@ namespace Zytter.Server.Migrations
 
                     b.Property<int>("PlacementsLeft")
                         .HasColumnType("INTEGER");
+
+                    b.Property<double>("Rating")
+                        .HasColumnType("REAL");
 
                     b.Property<int>("RatingGames")
                         .HasColumnType("INTEGER");
@@ -95,10 +105,52 @@ namespace Zytter.Server.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("INTEGER");
 
+                    b.Property<double>("AdrA")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("AdrB")
+                        .HasColumnType("REAL");
+
+                    b.Property<string>("BansA")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("BansB")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
                     b.Property<DateTime>("CreatedAt")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT")
                         .HasDefaultValueSql("CURRENT_TIMESTAMP");
+
+                    b.Property<int>("DeathsA")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("DeathsB")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EloA")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EloB")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EloDeltaA")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("EloDeltaB")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("HostIp")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("KillsA")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("KillsB")
+                        .HasColumnType("INTEGER");
 
                     b.Property<long?>("LoserAccountId")
                         .HasColumnType("INTEGER");
@@ -106,12 +158,59 @@ namespace Zytter.Server.Migrations
                     b.Property<int>("LoserKills")
                         .HasColumnType("INTEGER");
 
+                    b.Property<string>("PicksA")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("PicksB")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("PlacementsLeftA")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("PlacementsLeftB")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("PlayerAAccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PlayerAName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<long?>("PlayerBAccountId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("PlayerBName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<double>("RatingA")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("RatingAfterA")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("RatingAfterB")
+                        .HasColumnType("REAL");
+
+                    b.Property<double>("RatingB")
+                        .HasColumnType("REAL");
+
                     b.Property<string>("Reason")
                         .IsRequired()
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid>("RoomId")
+                        .HasColumnType("TEXT");
+
                     b.Property<int>("Rounds")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("ServerName")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
 
                     b.Property<long?>("WinnerAccountId")
                         .HasColumnType("INTEGER");
@@ -122,6 +221,8 @@ namespace Zytter.Server.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("LoserAccountId");
+
+                    b.HasIndex("RoomId");
 
                     b.HasIndex("WinnerAccountId");
 

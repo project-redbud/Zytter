@@ -42,7 +42,29 @@ public partial class Season : Window
         _status = GetNode<Label>("%Status");
         // 关闭模态窗：发射 close_requested，由主界面负责释放（Esc/标题栏 X 也走同一路径）
         GetNode<Button>("%Back").Pressed += () => EmitSignal(SignalName.CloseRequested);
+        GetNode<Button>("%History").Pressed += OpenRecords;
         _ = LoadAsync();
+    }
+
+    /// <summary>打开历史战绩窗口（原版 Season → Records）；隐藏赛季窗，战绩关闭后恢复显示。</summary>
+    private void OpenRecords()
+    {
+        if (GetParent()?.GetNodeOrNull<Window>("RecordsWindow") is not null)
+            return;
+        var scene = ResourceLoader.Load<PackedScene>("res://scenes/Records.tscn");
+        if (scene?.Instantiate() is not Window records)
+            return;
+        records.Name = "RecordsWindow";
+        records.Exclusive = true;
+        records.CloseRequested += records.QueueFree;
+        records.TreeExited += () =>
+        {
+            if (IsInstanceValid(this))
+                Visible = true;
+        };
+        Visible = false;
+        (GetParent() ?? (Node)GetTree().Root).AddChild(records);
+        records.PopupCentered();
     }
 
     private async Task LoadAsync()

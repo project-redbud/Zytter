@@ -57,13 +57,11 @@ public sealed class BattleLoopHost : BackgroundService
                             .SendAsync("Events", events, cancellationToken: stoppingToken);
                     }
 
-                    if (room.FinishedAt is { } finishedAt && DateTime.UtcNow - finishedAt > FinishedRetention)
+                    if (room.FinishedAt is { } finishedAt)
                     {
-                        _registry.Remove(room.Id);
-                        _ai.Forget(room.Id);
-
+                        // 终局后立即结算（供双方结算界面读取 ELO/Rating 变化）；房间级幂等
                         // 人机练习不计入天梯/战绩（不污染段位与排行）
-                        if (!room.IsAi)
+                        if (!room.IsAi && !room.IsSettled)
                         {
                             try
                             {
@@ -73,6 +71,12 @@ public sealed class BattleLoopHost : BackgroundService
                             {
                                 _logger.LogError(ex, "对局 {RoomId} 结算落库失败", room.Id);
                             }
+                        }
+
+                        if (DateTime.UtcNow - finishedAt > FinishedRetention)
+                        {
+                            _registry.Remove(room.Id);
+                            _ai.Forget(room.Id);
                         }
                     }
                 }

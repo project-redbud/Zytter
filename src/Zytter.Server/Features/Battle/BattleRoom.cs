@@ -32,6 +32,16 @@ public sealed class BattleRoom
 
     public DateTime? FinishedAt { get; private set; }
 
+    /// <summary>禁选记录（原版战绩 BAN/PICK 展示）。</summary>
+    public IReadOnlyList<int> BansA { get; init; } = Array.Empty<int>();
+    public IReadOnlyList<int> BansB { get; init; } = Array.Empty<int>();
+    public IReadOnlyList<int> PicksA { get; init; } = Array.Empty<int>();
+    public IReadOnlyList<int> PicksB { get; init; } = Array.Empty<int>();
+
+    /// <summary>是否已结算落库（房间级幂等标记，由 MatchRecorder 原子置位）。</summary>
+    public int SettledFlag;
+    public bool IsSettled => Volatile.Read(ref SettledFlag) != 0;
+
     /// <summary>在房间门锁内操作会话（命令执行与 Tick 共用此锁保证线程安全）。</summary>
     public void WithSession(Action<BattleSession> action)
     {

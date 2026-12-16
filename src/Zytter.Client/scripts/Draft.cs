@@ -26,6 +26,15 @@ public partial class Draft : Control
     private VBoxContainer _orderBox = null!;
     private Button _confirmOrder = null!;
 
+    // 右侧英雄预览面板（点击候选英雄先预览，点【确定】才提交禁用/选用）
+    private Label _previewName = null!;
+    private TextureRect _previewPortrait = null!;
+    private Label _previewStats = null!;
+    private RichTextLabel _previewSkills = null!;
+    private Button _confirmHero = null!;
+    private int _selectedHeroId;
+    private bool _acting; // 提交禁用/选用请求期间防重复点击
+
     private readonly System.Collections.Concurrent.ConcurrentQueue<DraftEvent> _pending = new();
     private readonly GameDataCatalog _catalog = GameDataCatalog.LoadDefault();
 
@@ -53,8 +62,15 @@ public partial class Draft : Control
         _enemyPickSlots = GetNode<HBoxContainer>("%EnemyPickSlots");
         _orderBox = GetNode<VBoxContainer>("%OrderBox");
         _confirmOrder = GetNode<Button>("%ConfirmOrder");
+        _previewName = GetNode<Label>("%PreviewName");
+        _previewPortrait = GetNode<TextureRect>("%PreviewPortrait");
+        _previewStats = GetNode<Label>("%PreviewStats");
+        _previewSkills = GetNode<RichTextLabel>("%PreviewSkills");
+        _confirmHero = GetNode<Button>("%ConfirmHero");
 
         _confirmOrder.Pressed += () => _ = SubmitOrderAsync();
+        _confirmHero.Pressed += OnConfirmHero;
+        ResetPreview();
         Net.Instance.PlayDraftBgm();
         _ = JoinDraftAsync();
     }
@@ -137,6 +153,7 @@ public partial class Draft : Control
                 AppendStatus($"轮到{who}{action}一名英雄");
                 _confirmOrder.Visible = false;
                 _orderBox.Visible = false;
+                ResetPreview();
                 if (Net.Instance.IsBot && _myTurn)
                     _ = BotActAsync(step.Kind);
                 break;
@@ -160,6 +177,7 @@ public partial class Draft : Control
                 _myTurn = true;
                 _stepRemaining = order.TimeoutSeconds;
                 AppendStatus("排序阶段：用下方三个下拉框决定出场顺序（1 号最先上场）");
+                ResetPreview();
                 RebuildOrderBox();
                 if (Net.Instance.IsBot)
                     _ = BotOrderAsync();
@@ -172,6 +190,7 @@ public partial class Draft : Control
                 if (_completed) return; // 防重复事件（重放/双发）
                 _completed = true;
                 _stepRemaining = 0;
+                ResetPreview();
                 if (completed.RosterA.Length == 0)
                 {
                     AppendStatus("对局作废（有玩家未选出英雄），返回大厅……");
@@ -259,6 +278,34 @@ public partial class Draft : Control
 
     // ==================== 池与槽位 ====================
 
+    private static StyleBoxFlat MakePoolCardStyle(Color bg, Color border)
+    {
+        return new StyleBoxFlat
+        {
+            BgColor = bg,
+            BorderColor = border,
+            BorderWidthLeft = 1,
+            BorderWidthTop = 1,
+            BorderWidthRight = 1,
+            BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 8,
+            CornerRadiusTopRight = 8,
+            CornerRadiusBottomRight = 8,
+            CornerRadiusBottomLeft = 8,
+            ContentMarginLeft = 4,
+            ContentMarginTop = 4,
+            ContentMarginRight = 4,
+            ContentMarginBottom = 4,
+        };
+    }
+
+    private static readonly StyleBoxFlat PoolCardNormal = MakePoolCardStyle(
+        new Color(1f, 1f, 1f, 1f), new Color(0.95f, 0.6f, 0.72f, 1f));
+    private static readonly StyleBoxFlat PoolCardHover = MakePoolCardStyle(
+        new Color(1f, 0.91f, 0.93f, 1f), new Color(0.95f, 0.55f, 0.68f, 1f));
+    private static readonly StyleBoxFlat PoolCardDisabled = MakePoolCardStyle(
+        new Color(0.93f, 0.92f, 0.94f, 1f), new Color(0.88f, 0.82f, 0.86f, 0.8f));
+
     private void RebuildPool()
     {
         foreach (var child in _pool.GetChildren())
@@ -277,9 +324,14 @@ public partial class Draft : Control
             string iconPath = Net.HeroSelect(heroId);
             if (ResourceLoader.Exists(iconPath))
             {
-                // 有头像图标：只显示图标（属性/技能在悬停提示中）
+                // 有头像图标：只显示图标（属性/技能在悬停提示与右侧预览中）；限宽保证 4 列不出现横向滚动条
                 button.Icon = GD.Load<Texture2D>(iconPath);
                 button.Text = "";
+                // 紧凑卡片内边距（4px）：4 列总宽 4×(216+8)+30=926，适配候选区且不出现横向滚动条
+                button.AddThemeStyleboxOverride("normal", PoolCardNormal);
+                button.AddThemeStyleboxOverride("hover", PoolCardHover);
+                button.AddThemeStyleboxOverride("pressed", PoolCardHover);
+                button.AddThemeStyleboxOverride("disabled", PoolCardDisabled);
                 button.CustomMinimumSize = new Vector2(72, 72);
             }
             int id = heroId;
@@ -320,8 +372,55 @@ public partial class Draft : Control
 
     private void OnHeroButton(int heroId)
     {
-        if (_orderingPhase || !_myTurn || _completed) return;
+        if (_orderingPhase || !_myTurn || _completed || _acting) return;
+        _selectedHeroId = heroId;
+        ShowPreview(heroId);
+        _confirmHero.Disabled = _currentKind == "";
+    }
+
+    private void OnConfirmHero()
+    {
+        if (_selectedHeroId <= 0 || _orderingPhase || !_myTurn || _completed || _acting) return;
+        int heroId = _selectedHeroId;
+        _selectedHeroId = 0;
+        _acting = true;
+        _confirmHero.Disabled = true;
         _ = ActAsync(_currentKind, heroId);
+    }
+
+    /// <summary>清空预览与选择（轮次切换、进入排序/结束时调用）。</summary>
+    private void ResetPreview()
+    {
+        _selectedHeroId = 0;
+        _previewName.Text = "英雄预览";
+        _previewPortrait.Texture = null;
+        _previewStats.Text = "点击左侧候选英雄查看大图、属性与技能。";
+        _previewSkills.Text = "";
+        _confirmHero.Disabled = true;
+    }
+
+    /// <summary>右侧预览：英雄大图 + 属性 + 四技能说明。</summary>
+    private void ShowPreview(int heroId)
+    {
+        var hero = _catalog.GetHero(heroId);
+        string portrait = Net.HeroPortrait(heroId);
+        _previewPortrait.Texture = ResourceLoader.Exists(portrait) ? GD.Load<Texture2D>(portrait) : null;
+        _previewName.Text = $"{hero.Name}（{hero.Ename}）";
+        _previewStats.Text =
+            $"生命 {hero.Hp} ｜ 魔法 {hero.Mp} ｜ 攻击 {hero.Atk}\n" +
+            $"护甲 {hero.Def} ｜ 魔抗 {hero.Adf} ｜ 行动力 {hero.Move} ｜ 回蓝 {hero.Remp}" +
+            (hero.Crystal ? "\n✨ 可激活结晶之力" : "");
+
+        var skills = new System.Text.StringBuilder();
+        foreach (var slot in new[] { SkillSlot.Q, SkillSlot.W, SkillSlot.E, SkillSlot.R })
+        {
+            var skill = _catalog.GetSkill(hero, slot);
+            if (skill is null) continue;
+            skills.AppendLine($"[b][color=#c23a63][{slot}] {skill.Name}[/color][/b]（{skill.Mp} 蓝）");
+            skills.AppendLine(skill.Describe);
+            skills.AppendLine();
+        }
+        _previewSkills.Text = skills.ToString();
     }
 
     private async Task ActAsync(string kind, int heroId)
@@ -333,10 +432,15 @@ public partial class Draft : Control
             else
                 await Net.Instance.Lobby!.InvokeAsync("DraftPick", Net.Instance.RoomId, Net.Instance.Token, heroId);
             _myTurn = false;
+            _confirmHero.Disabled = true;
         }
         catch (Exception ex)
         {
             AppendStatus($"操作被拒绝：{ex.Message}");
+        }
+        finally
+        {
+            _acting = false;
         }
     }
 

@@ -1,0 +1,234 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://scripts/SettingsWindow.cs" id="1"]
+[ext_resource type="Theme" path="res://theme.tres" id="2"]
+
+[sub_resource type="StyleBoxFlat" id="SectionStyle"]
+content_margin_left = 20.0
+content_margin_top = 14.0
+content_margin_right = 20.0
+content_margin_bottom = 14.0
+bg_color = Color(1, 0.99, 0.995, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.95, 0.66, 0.75, 1)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
+
+[node name="Settings" type="Window"]
+title = "设置"
+borderless = true
+unresizable = true
+size = Vector2i(640, 560)
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.985, 0.965, 0.97, 1)
+
+[node name="Accent" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 4.0
+grow_horizontal = 2
+color = Color(0.91, 0.27, 0.38, 1)
+
+[node name="Root" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = 22.0
+offset_right = -28.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 12
+
+[node name="Title" type="Label" parent="Root"]
+layout_mode = 2
+text = "设 置"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 28
+theme_override_colors/font_color = Color(0.9, 0.35, 0.5, 1)
+
+[node name="DisplayPanel" type="PanelContainer" parent="Root"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("SectionStyle")
+
+[node name="DisplayBox" type="VBoxContainer" parent="Root/DisplayPanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="DisplayTitle" type="Label" parent="Root/DisplayPanel/DisplayBox"]
+layout_mode = 2
+text = "显示"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.91, 0.27, 0.38, 1)
+
+[node name="ModeRow" type="HBoxContainer" parent="Root/DisplayPanel/DisplayBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ModeLabel" type="Label" parent="Root/DisplayPanel/DisplayBox/ModeRow"]
+custom_minimum_size = Vector2(112, 0)
+layout_mode = 2
+text = "窗口模式"
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="ModeSelect" type="OptionButton" parent="Root/DisplayPanel/DisplayBox/ModeRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ResRow" type="HBoxContainer" parent="Root/DisplayPanel/DisplayBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ResLabel" type="Label" parent="Root/DisplayPanel/DisplayBox/ResRow"]
+custom_minimum_size = Vector2(112, 0)
+layout_mode = 2
+text = "分辨率"
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="ResolutionSelect" type="OptionButton" parent="Root/DisplayPanel/DisplayBox/ResRow"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="ResHint" type="Label" parent="Root/DisplayPanel/DisplayBox"]
+layout_mode = 2
+text = "分辨率在「无边框窗口」模式下生效"
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.55, 0.45, 0.55, 1)
+
+[node name="AudioPanel" type="PanelContainer" parent="Root"]
+layout_mode = 2
+theme_override_styles/panel = SubResource("SectionStyle")
+
+[node name="AudioBox" type="VBoxContainer" parent="Root/AudioPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="AudioTitle" type="Label" parent="Root/AudioPanel/AudioBox"]
+layout_mode = 2
+text = "音频"
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.91, 0.27, 0.38, 1)
+
+[node name="MasterRow" type="HBoxContainer" parent="Root/AudioPanel/AudioBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MasterLabel" type="Label" parent="Root/AudioPanel/AudioBox/MasterRow"]
+custom_minimum_size = Vector2(112, 0)
+layout_mode = 2
+text = "主音量"
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="MasterSlider" type="HSlider" parent="Root/AudioPanel/AudioBox/MasterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 100.0
+value = 100.0
+
+[node name="MasterValue" type="Label" parent="Root/AudioPanel/AudioBox/MasterRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="MusicRow" type="HBoxContainer" parent="Root/AudioPanel/AudioBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="MusicLabel" type="Label" parent="Root/AudioPanel/AudioBox/MusicRow"]
+custom_minimum_size = Vector2(112, 0)
+layout_mode = 2
+text = "音乐音量"
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="MusicSlider" type="HSlider" parent="Root/AudioPanel/AudioBox/MusicRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 100.0
+value = 100.0
+
+[node name="MusicValue" type="Label" parent="Root/AudioPanel/AudioBox/MusicRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="SfxRow" type="HBoxContainer" parent="Root/AudioPanel/AudioBox"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SfxLabel" type="Label" parent="Root/AudioPanel/AudioBox/SfxRow"]
+custom_minimum_size = Vector2(112, 0)
+layout_mode = 2
+text = "音效音量"
+theme_override_font_sizes/font_size = 17
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="SfxSlider" type="HSlider" parent="Root/AudioPanel/AudioBox/SfxRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 24)
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+max_value = 100.0
+value = 100.0
+
+[node name="SfxValue" type="Label" parent="Root/AudioPanel/AudioBox/SfxRow"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(56, 0)
+layout_mode = 2
+text = "100%"
+horizontal_alignment = 2
+theme_override_font_sizes/font_size = 16
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="Hint" type="Label" parent="Root"]
+layout_mode = 2
+size_flags_vertical = 3
+text = "更改即时生效并自动保存"
+horizontal_alignment = 1
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.55, 0.45, 0.55, 1)
+
+[node name="Close" type="Button" parent="Root"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(220, 0)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "关 闭"

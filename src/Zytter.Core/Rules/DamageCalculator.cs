@@ -372,9 +372,12 @@ public static class DamageCalculator
         {
             attacker.DamageDealt += dealt;
             defender.DamageDealt += 0; // 防御方不累计造成伤害
+            if (attacker.Side != defender.Side)
+                session.Player(attacker.Side).TotalDamageDealt += dealt;
             if (type == DamageType.Physical)
                 session.AccumulatePlunder(attacker, defender, dealt);
         }
+        session.Player(defender.Side).TotalDamageTaken += dealt;
 
         session.Emit(new DamageDealtEvent(session.NextSeq(), defender.Side, defender.Id, dealt, type));
         return dealt;

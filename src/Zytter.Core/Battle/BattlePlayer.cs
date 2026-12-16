@@ -63,4 +63,10 @@ public sealed class BattlePlayer
 
     /// <summary>回合末魔回封锁标记（月光剑副作用：本回合无法魔法回复）。</summary>
     public bool MpRegenBlocked { get; set; }
+
+    /// <summary>全场累计造成的实际伤害（结算 Rating / 平均伤害用）。</summary>
+    public double TotalDamageDealt { get; set; }
+
+    /// <summary>全场累计承受的实际伤害（结算 Rating 用）。</summary>
+    public double TotalDamageTaken { get; set; }
 }

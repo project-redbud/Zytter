@@ -106,6 +106,7 @@ public partial class HeroesList : Window
         _itemName.Text = item.Name;
         string kind = item.Kind == ItemKind.Consumable ? "消耗品" : "装备";
         _itemMeta.Text = $"{item.Gold} 金币 ｜ {kind}";
-        _itemDesc.Text = UiHelpers.Wrap(item.Describe, 30);
+        // 不再按固定 30 半角硬换行：交给 Label 按右侧面板实际宽度自动换行，避免右侧留白
+        _itemDesc.Text = item.Describe;
     }
 }

@@ -46,6 +46,7 @@ public partial class Net : Node
 
     /// <summary>BGM 模式：lobby=main1↔main2 轮换 / draft=heroselect 循环 / battle=fight1~3 随机轮换 / 其他=单曲循环。</summary>
     private string _bgmMode = "";
+    private string? _pendingLoopMode; // 待切曲目：当前 BGM 播完后再切换（不中途掐歌）
     private bool _mainTrackToggle;
     private int _fightTrack; // 0=fight1 1=fight2 2=fight3
 
@@ -53,16 +54,19 @@ public partial class Net : Node
     {
         Instance = this;
 
+        // 读取玩家设置（窗口模式/分辨率/音量）并确保 Music/Sfx 音频总线存在
+        GameSettings.Initialize();
+
         // 命令行参数：--nobgm / -bgmoff 关闭音频；--bot 进入无头机器人模式
         var args = OS.GetCmdlineUserArgs();
         BgmEnabled = !args.Contains("--nobgm") && !args.Contains("-bgmoff") && !args.Contains("--bot");
 
-        _bgm = new AudioStreamPlayer { Bus = "Master" };
+        _bgm = new AudioStreamPlayer { Bus = GameSettings.MusicBus };
         AddChild(_bgm);
         _bgm.Finished += OnBgmFinished;
         for (int i = 0; i < _sfx.Length; i++)
         {
-            _sfx[i] = new AudioStreamPlayer { Bus = "Master" };
+            _sfx[i] = new AudioStreamPlayer { Bus = GameSettings.SfxBus };
             AddChild(_sfx[i]);
         }
 
@@ -129,6 +133,7 @@ public partial class Net : Node
     /// 幂等：若当前已在循环播放大厅 BGM，则不再从头重播（避免从其它界面返回主菜单时重播）。</summary>
     public void PlayLobbyBgm()
     {
+        _pendingLoopMode = null;
         if (_bgmMode == "lobby" && _bgm.Playing) return;
         _bgmMode = "lobby";
         _mainTrackToggle = false;
@@ -138,6 +143,7 @@ public partial class Net : Node
     /// <summary>禁选 BGM：heroselect 单曲循环（原版 setBGM(2)）。</summary>
     public void PlayDraftBgm()
     {
+        _pendingLoopMode = null;
         _bgmMode = "draft";
         PlayBgmFile("heroselect");
     }
@@ -145,16 +151,27 @@ public partial class Net : Node
     /// <summary>战斗 BGM：随机 fight1/2/3 起手，结束后按原版概率轮换（不按顺序、可随机重复）。</summary>
     public void PlayBattleBgm()
     {
+        _pendingLoopMode = null;
         _bgmMode = "battle";
         _fightTrack = GD.RandRange(0, 2);
         PlayBgmFile(FightFileName(_fightTrack));
     }
 
-    /// <summary>单曲循环 BGM（lastbattle/lastonehero/willwin/win/lose）。</summary>
+    /// <summary>
+    /// 单曲循环 BGM（lastbattle/lastonehero/willwin/win/lose）。
+    /// 复刻原版 BGM.setBGM 语义：只登记目标曲目；若当前 BGM 正在播放，必须等当前曲目
+    /// 播完才在 OnBgmFinished 中切换，击杀/条件判定不得中途掐断歌曲。
+    /// </summary>
     public void PlayLoopBgm(string name)
     {
-        _bgmMode = name;
-        PlayBgmFile(name);
+        if (!BgmEnabled || !_bgm.Playing)
+        {
+            _bgmMode = name;
+            _pendingLoopMode = null;
+            PlayBgmFile(name);
+            return;
+        }
+        _pendingLoopMode = name;
     }
 
     private static string FightFileName(int track) => track switch
@@ -167,6 +184,14 @@ public partial class Net : Node
     private void OnBgmFinished()
     {
         if (!BgmEnabled) return;
+        // 当前曲目自然播放结束：若期间有新的循环曲目请求（击杀条件/胜负），此时才切换
+        if (_pendingLoopMode is not null)
+        {
+            _bgmMode = _pendingLoopMode;
+            _pendingLoopMode = null;
+            PlayBgmFile(_bgmMode);
+            return;
+        }
         switch (_bgmMode)
         {
             case "lobby":

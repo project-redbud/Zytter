@@ -21,6 +21,7 @@ public partial class MainMenu : Control
     private Label _status = null!;
     private Label _matchingLabel = null!;
     private Label _matchingTimer = null!;
+    private Control _exitConfirmOverlay = null!;
 
     private Button _match = null!;
     private Button _aiMatch = null!;
@@ -28,7 +29,6 @@ public partial class MainMenu : Control
     private Button _exit = null!;
     private Button _heroes = null!;
     private Button _rankList = null!;
-    private Button _blog = null!;
     private Button _personal = null!;
     private Button _logout = null!;
 
@@ -62,13 +62,14 @@ public partial class MainMenu : Control
         _matchingLabel = GetNode<Label>("%MatchingLabel");
         _matchingTimer = GetNode<Label>("%MatchingTimer");
 
+        SettingsButton.Attach(this);
+        _exitConfirmOverlay = GetNode<Control>("%ExitConfirmOverlay");
         _match = GetNode<Button>("%MatchBtn");
         _aiMatch = GetNode<Button>("%AiMatchBtn");
         _cancel = GetNode<Button>("%CancelBtn");
         _exit = GetNode<Button>("%ExitBtn");
         _heroes = GetNode<Button>("%HeroesBtn");
         _rankList = GetNode<Button>("%RankListBtn");
-        _blog = GetNode<Button>("%BlogBtn");
         _personal = GetNode<Button>("%PersonalBtn");
         _logout = GetNode<Button>("%LogoutBtn");
 
@@ -81,11 +82,12 @@ public partial class MainMenu : Control
         _match.Pressed += OnMatchPressed;
         _aiMatch.Pressed += OnAiMatchPressed;
         _cancel.Pressed += () => _ = CancelMatchAsync();
-        _exit.Pressed += OnExitPressed;
+        _exit.Pressed += ShowExitConfirm;
+        GetNode<Button>("%ExitConfirmYes").Pressed += () => GetTree().Quit();
+        GetNode<Button>("%ExitConfirmNo").Pressed += () => _exitConfirmOverlay.Visible = false;
         _heroes.Pressed += () => OpenModal("res://scenes/HeroesList.tscn", "英雄 & 物品图鉴");
         _personal.Pressed += () => OpenModal("res://scenes/Personal.tscn", "账号信息");
         _rankList.Pressed += () => OpenModal("res://scenes/Season.tscn", "赛季数据");
-        _blog.Pressed += OnBlogPressed;
         _logout.Pressed += OnLogoutPressed;
 
         _acceptBtn.Pressed += () => _acceptTcs?.TrySetResult(true);
@@ -464,12 +466,6 @@ public partial class MainMenu : Control
         win.PopupCentered();
     }
 
-    private void OnBlogPressed()
-    {
-        string url = $"https://www.wrss.org/zytter?username={Uri.EscapeDataString(_usernameText)}&id={_accountId}";
-        OS.ShellOpen(url);
-    }
-
     private async void OnLogoutPressed()
     {
         try
@@ -486,18 +482,13 @@ public partial class MainMenu : Control
         GetTree().ChangeSceneToFile("res://scenes/Login.tscn");
     }
 
-    private void OnExitPressed()
+    private void OnExitPressed() => ShowExitConfirm();
+
+    /// <summary>退出确认：场景内白粉风格浮层（替代默认深色 ConfirmationDialog，避免文字看不清）。</summary>
+    private void ShowExitConfirm()
     {
-        var dialog = new ConfirmationDialog
-        {
-            Title = "登出学园激斗事件簿",
-            DialogText = "确认退出游戏？",
-            OkButtonText = "确定",
-            CancelButtonText = "取消",
-        };
-        dialog.Confirmed += () => GetTree().Quit();
-        AddChild(dialog);
-        dialog.PopupCentered();
+        if (_exitConfirmOverlay is not null)
+            _exitConfirmOverlay.Visible = true;
     }
 
     private void SetButtonsEnabled(bool enabled)
@@ -507,7 +498,6 @@ public partial class MainMenu : Control
         _heroes.Disabled = !enabled;
         _rankList.Disabled = !enabled;
         _personal.Disabled = !enabled;
-        _blog.Disabled = !enabled;
         _logout.Disabled = !enabled;
     }
 }

@@ -1,0 +1,123 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://scripts/SettlementWindow.cs" id="1"]
+[ext_resource type="Theme" path="res://theme.tres" id="2"]
+
+[node name="Settlement" type="Window"]
+title = "Zytter 比赛结算"
+borderless = true
+size = Vector2i(1030, 560)
+theme = ExtResource("2")
+script = ExtResource("1")
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.985, 0.965, 0.97, 1)
+
+[node name="Accent" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 10
+anchor_right = 1.0
+offset_bottom = 4.0
+grow_horizontal = 2
+color = Color(0.91, 0.27, 0.38, 1)
+
+[node name="Root" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = 22.0
+offset_top = 16.0
+offset_right = -22.0
+offset_bottom = -18.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/separation = 10
+
+[node name="Title" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "比赛结算"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 34
+theme_override_colors/font_color = Color(0.9, 0.35, 0.5, 1)
+
+[node name="Body" type="HBoxContainer" parent="Root"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="ViewHost" type="VBoxContainer" parent="Root/Body"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="SummaryPanel" type="PanelContainer" parent="Root/Body"]
+custom_minimum_size = Vector2(252, 0)
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SummaryBox" type="VBoxContainer" parent="Root/Body/SummaryPanel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="SummaryTitle" type="Label" parent="Root/Body/SummaryPanel/SummaryBox"]
+layout_mode = 2
+text = "比赛结算"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 26
+theme_override_colors/font_color = Color(0.78, 0.08, 0.52, 1)
+
+[node name="Spacer1" type="Control" parent="Root/Body/SummaryPanel/SummaryBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="SummaryRating" type="Label" parent="Root/Body/SummaryPanel/SummaryBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Rating：—"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.37, 0.62, 0.63, 1)
+
+[node name="SummaryElo" type="Label" parent="Root/Body/SummaryPanel/SummaryBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Elo：—"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 24
+theme_override_colors/font_color = Color(0.37, 0.62, 0.63, 1)
+
+[node name="SummaryRank" type="Label" parent="Root/Body/SummaryPanel/SummaryBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "Rank：—"
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 22
+theme_override_colors/font_color = Color(0.37, 0.62, 0.63, 1)
+
+[node name="Spacer2" type="Control" parent="Root/Body/SummaryPanel/SummaryBox"]
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Back" type="Button" parent="Root/Body/SummaryPanel/SummaryBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+text = "返回主菜单"
+
+[node name="Status" type="Label" parent="Root"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.55, 0.45, 0.55, 1)

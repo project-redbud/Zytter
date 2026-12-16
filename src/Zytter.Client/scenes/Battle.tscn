@@ -1,4 +1,4 @@
-[gd_scene load_steps=6 format=3 uid="uid://bosbugbe3x3kx"]
+[gd_scene load_steps=7 format=3 uid="uid://bosbugbe3x3kx"]
 
 [ext_resource type="Script" uid="uid://d1g33ybv7vni6" path="res://scripts/Battle.cs" id="1"]
 [ext_resource type="Theme" path="res://theme.tres" id="2"]
@@ -23,6 +23,22 @@ corner_radius_top_left = 5
 corner_radius_top_right = 5
 corner_radius_bottom_right = 5
 corner_radius_bottom_left = 5
+
+[sub_resource type="StyleBoxFlat" id="log_panel"]
+content_margin_left = 14.0
+content_margin_top = 10.0
+content_margin_right = 14.0
+content_margin_bottom = 10.0
+bg_color = Color(0.17, 0.13, 0.2, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.86, 0.55, 0.68, 0.8)
+corner_radius_top_left = 8
+corner_radius_top_right = 8
+corner_radius_bottom_right = 8
+corner_radius_bottom_left = 8
 
 [node name="Battle" type="Control"]
 layout_mode = 3
@@ -83,6 +99,10 @@ text = "击杀 0 / 阵亡 0"
 horizontal_alignment = 2
 theme_override_font_sizes/font_size = 15
 theme_override_colors/font_color = Color(0.45, 0.38, 0.48, 1)
+
+[node name="SettingsSpacer" type="Control" parent="Root/TopBar"]
+custom_minimum_size = Vector2(34, 0)
+layout_mode = 2
 
 [node name="Center" type="HBoxContainer" parent="Root"]
 layout_mode = 2
@@ -174,12 +194,15 @@ theme_override_constants/separation = 4
 [node name="LogPanel" type="PanelContainer" parent="Root/Center"]
 layout_mode = 2
 size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("log_panel")
 
 [node name="Log" type="RichTextLabel" parent="Root/Center/LogPanel"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 size_flags_vertical = 3
+theme_override_colors/default_color = Color(0.98, 0.96, 0.97, 1)
+theme_override_font_sizes/normal_font_size = 15
 scroll_following = true
 
 [node name="EnemyPanel" type="PanelContainer" parent="Root/Center"]
@@ -357,9 +380,9 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -330.0
+offset_left = -420.0
 offset_top = -270.0
-offset_right = 330.0
+offset_right = 420.0
 offset_bottom = 270.0
 grow_horizontal = 2
 grow_vertical = 2
@@ -374,18 +397,72 @@ layout_mode = 2
 text = "学园商店"
 theme_override_font_sizes/font_size = 22
 
-[node name="ShopList" type="ScrollContainer" parent="ShopPanel/ShopBox"]
-unique_name_in_owner = true
+[node name="ShopContent" type="HBoxContainer" parent="ShopPanel/ShopBox"]
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 12
 
-[node name="ShopItems" type="GridContainer" parent="ShopPanel/ShopBox/ShopList"]
+[node name="ShopList" type="ScrollContainer" parent="ShopPanel/ShopBox/ShopContent"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="ShopItems" type="GridContainer" parent="ShopPanel/ShopBox/ShopContent/ShopList"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 columns = 5
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 10
+
+[node name="ShopPreview" type="VBoxContainer" parent="ShopPanel/ShopBox/ShopContent"]
+custom_minimum_size = Vector2(252, 0)
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="ShopPreviewIcon" type="TextureRect" parent="ShopPanel/ShopBox/ShopContent/ShopPreview"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(140, 112)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ShopPreviewName" type="Label" parent="ShopPanel/ShopBox/ShopContent/ShopPreview"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "物品预览"
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.87, 0.3, 0.48, 1)
+
+[node name="ShopPreviewMeta" type="Label" parent="ShopPanel/ShopBox/ShopContent/ShopPreview"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.55, 0.45, 0.55, 1)
+
+[node name="ShopPreviewDesc" type="Label" parent="ShopPanel/ShopBox/ShopContent/ShopPreview"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+text = "点击左侧物品查看预览与说明。"
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="ShopConfirmBuy" type="Button" parent="ShopPanel/ShopBox/ShopContent/ShopPreview"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "确 定"
+tooltip_text = "确认购买所选物品"
 
 [node name="ItemBoxPanel" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -585,10 +662,10 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -190.0
-offset_top = -70.0
-offset_right = 190.0
-offset_bottom = 70.0
+offset_left = -220.0
+offset_top = -52.0
+offset_right = 220.0
+offset_bottom = 52.0
 grow_horizontal = 2
 grow_vertical = 2
 

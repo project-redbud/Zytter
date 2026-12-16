@@ -87,21 +87,75 @@ theme_override_constants/separation = 4
 
 [node name="Hint" type="Label" parent="Root"]
 layout_mode = 2
-text = "点击下方候选英雄执行操作：禁用阶段点击 = 禁掉该英雄；选用阶段点击 = 选其出战"
+text = "点击候选英雄查看大图与属性技能，再点右侧【确定】提交：禁用阶段 = 禁掉该英雄；选用阶段 = 选其出战"
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.5, 0.42, 0.52, 1)
 
-[node name="PoolScroll" type="ScrollContainer" parent="Root"]
+[node name="Content" type="HBoxContainer" parent="Root"]
 layout_mode = 2
 size_flags_vertical = 3
+theme_override_constants/separation = 12
 
-[node name="Pool" type="GridContainer" parent="Root/PoolScroll"]
+[node name="PoolScroll" type="ScrollContainer" parent="Root/Content"]
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="Pool" type="GridContainer" parent="Root/Content/PoolScroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 columns = 4
 theme_override_constants/h_separation = 10
 theme_override_constants/v_separation = 10
+
+[node name="PreviewPanel" type="PanelContainer" parent="Root/Content"]
+custom_minimum_size = Vector2(356, 0)
+layout_mode = 2
+
+[node name="PreviewBox" type="VBoxContainer" parent="Root/Content/PreviewPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="PreviewName" type="Label" parent="Root/Content/PreviewPanel/PreviewBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "英雄预览"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 20
+theme_override_colors/font_color = Color(0.87, 0.3, 0.48, 1)
+
+[node name="PreviewPortrait" type="TextureRect" parent="Root/Content/PreviewPanel/PreviewBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(324, 176)
+layout_mode = 2
+size_flags_horizontal = 4
+expand_mode = 1
+stretch_mode = 5
+
+[node name="PreviewStats" type="Label" parent="Root/Content/PreviewPanel/PreviewBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = ""
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="PreviewSkills" type="RichTextLabel" parent="Root/Content/PreviewPanel/PreviewBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+text = ""
+theme_override_font_sizes/normal_font_size = 13
+
+[node name="ConfirmHero" type="Button" parent="Root/Content/PreviewPanel/PreviewBox"]
+unique_name_in_owner = true
+layout_mode = 2
+disabled = true
+text = "确 定"
+tooltip_text = "确认选择该英雄并提交（禁用/选用）"
 
 [node name="OrderBox" type="VBoxContainer" parent="Root"]
 unique_name_in_owner = true
