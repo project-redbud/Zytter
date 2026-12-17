@@ -22,6 +22,9 @@ public partial class SettlementWindow : Window
     private Label _summaryRating = null!;
     private Label _summaryElo = null!;
     private Label _summaryRank = null!;
+    private Label _summaryRound = null!;
+    private Label _summaryReason = null!;
+    private Label _summaryTime = null!;
     private Label _status = null!;
 
     public override void _Ready()
@@ -31,6 +34,9 @@ public partial class SettlementWindow : Window
         _summaryRating = GetNode<Label>("%SummaryRating");
         _summaryElo = GetNode<Label>("%SummaryElo");
         _summaryRank = GetNode<Label>("%SummaryRank");
+        _summaryRound = GetNode<Label>("%SummaryRound");
+        _summaryReason = GetNode<Label>("%SummaryReason");
+        _summaryTime = GetNode<Label>("%SummaryTime");
         _status = GetNode<Label>("%Status");
         GetNode<Button>("%Back").Pressed += () => GetTree().ChangeSceneToFile("res://scenes/MainMenu.tscn");
         if (RoomId == Guid.Empty && Guid.TryParse(DebugRoomId, out var debugRoom))
@@ -85,15 +91,9 @@ public partial class SettlementWindow : Window
             _summaryRank.TooltipText = "";
         }
 
-        _status.Text = $"第 {record.Rounds} 回合 · {ReasonText(record.Reason)} · 编号 #{record.Id}";
+        _summaryRound.Text = $"回合数：第 {record.Rounds} 回合";
+        _summaryReason.Text = $"胜负原因：{MatchRecordsApi.ReasonText(record.Reason)}";
+        _summaryTime.Text = $"时间：{MatchRecordsApi.FormatTime(record.CreatedAt)}";
+        _status.Text = $"编号 #{record.Id}";
     }
-
-    private static string ReasonText(string reason) => reason switch
-    {
-        "Annihilation" => "全灭",
-        "RoundExhausted" => "回合耗尽判定",
-        "Surrender" => "投降",
-        "Disconnect" => "掉线",
-        _ => reason,
-    };
 }

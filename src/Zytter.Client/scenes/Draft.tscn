@@ -86,12 +86,14 @@ layout_mode = 2
 theme_override_constants/separation = 4
 
 [node name="Hint" type="Label" parent="Root"]
+unique_name_in_owner = true
 layout_mode = 2
 text = "点击候选英雄查看大图与属性技能，再点右侧【确定】提交：禁用阶段 = 禁掉该英雄；选用阶段 = 选其出战"
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.5, 0.42, 0.52, 1)
 
 [node name="Content" type="HBoxContainer" parent="Root"]
+unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 12
@@ -161,7 +163,9 @@ tooltip_text = "确认选择该英雄并提交（禁用/选用）"
 unique_name_in_owner = true
 visible = false
 layout_mode = 2
-theme_override_constants/separation = 4
+size_flags_vertical = 3
+alignment = 1
+theme_override_constants/separation = 10
 
 [node name="ConfirmOrder" type="Button" parent="Root"]
 unique_name_in_owner = true

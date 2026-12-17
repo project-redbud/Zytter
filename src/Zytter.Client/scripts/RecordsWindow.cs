@@ -130,6 +130,6 @@ public partial class RecordsWindow : Window
         {
             _summaryElo.Text = "本场比赛为定级赛，天梯积分已隐藏。";
         }
-        _gameInfo.Text = $"{Net.Instance.Username} - {r.ServerName} - {r.HostIp} - {r.CreatedAt.ToLocalTime():yyyy-MM-dd HH:mm:ss}";
+        _gameInfo.Text = $"{Net.Instance.Username} - {r.ServerName} - {r.HostIp} - {MatchRecordsApi.FormatTime(r.CreatedAt)}";
     }
 }

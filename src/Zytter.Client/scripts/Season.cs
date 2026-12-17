@@ -40,6 +40,7 @@ public partial class Season : Window
         _loseRow = GetNode<Label>("%LoseRow");
         _rateRow = GetNode<Label>("%RateRow");
         _status = GetNode<Label>("%Status");
+        _status.Visible = false; // 空状态栏不占高度，避免底部大片空白
         // 关闭模态窗：发射 close_requested，由主界面负责释放（Esc/标题栏 X 也走同一路径）
         GetNode<Button>("%Back").Pressed += () => EmitSignal(SignalName.CloseRequested);
         GetNode<Button>("%History").Pressed += OpenRecords;
@@ -70,6 +71,7 @@ public partial class Season : Window
     private async Task LoadAsync()
     {
         _status.Text = "正在加载赛季数据……";
+        _status.Visible = true;
         try
         {
             using var http = new System.Net.Http.HttpClient { BaseAddress = new Uri(Net.Instance.ServerUrl) };
@@ -100,13 +102,21 @@ public partial class Season : Window
             _board.SetColumnTitle(4, "场次");
             _board.SetColumnTitle(5, "胜率");
             _board.Clear();
+            await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
+            // 必须显式建一个隐藏根项再把数据行挂为子项；否则首行会被当成根项隐藏（原 TOP1 消失的原因）
+            var rootItem = _board.GetRoot();
+            if (rootItem is null)
+            {
+                _board.CreateItem();
+                rootItem = _board.GetRoot();
+            }
 
             void AddRows(string prefix)
             {
                 var source = prefix == "top" ? board.GetProperty("top") : board.GetProperty("reserve");
                 foreach (var row in source.EnumerateArray())
                 {
-                    var item = _board.CreateItem();
+                    var item = _board.CreateItem(rootItem);
                     item.SetText(0, row.GetProperty("position").GetString());
                     item.SetText(1, row.GetProperty("username").GetString());
                     item.SetText(2, row.GetProperty("elo").GetInt32().ToString());
@@ -137,10 +147,12 @@ public partial class Season : Window
             _rateRow.Text = $"赛季胜率：{winRate}%";
 
             _status.Text = "";
+            _status.Visible = false;
         }
         catch (Exception ex)
         {
             _status.Text = $"加载失败：{ex.Message}";
+            _status.Visible = true;
         }
     }
 }

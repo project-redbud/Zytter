@@ -343,6 +343,16 @@ public partial class Battle : Control
 
             _mySide = snap.Side;
             _snapshotSeq = snap.LastSeq;
+            // 从权威快照恢复当前阶段与剩余秒数（含热身 20 秒倒计时，否则要等首个 PhaseChanged 才有秒数）
+            if (Enum.TryParse<BattlePhase>(snap.Phase, true, out var snapPhase))
+            {
+                _currentPhase = snapPhase;
+                _phaseRemaining = snap.PhaseRemainingSeconds;
+                _inActionPhase = snapPhase == BattlePhase.Action;
+                _inShopPhase = snapPhase == BattlePhase.Shop;
+                _phaseLabel.Text = $"{PhaseName(snapPhase)}（{Math.Max(0, Math.Ceiling(_phaseRemaining)):0} 秒）";
+                SetActionsEnabled(_inActionPhase);
+            }
             var enemySide = snap.Side == "A" ? "B" : "A";
             _rosterSizes[snap.Side] = snap.Side == "A" ? snap.RosterA.Length : snap.RosterB.Length;
             _rosterSizes[enemySide] = enemySide == "A" ? snap.RosterA.Length : snap.RosterB.Length;
@@ -361,6 +371,12 @@ public partial class Battle : Control
         catch (Exception ex)
         {
             AppendLog($"加入对局失败：{ex.Message}", "red");
+            if (Net.IsConnectivityError(ex))
+            {
+                // 服务器关闭/掉线：直接退回登录界面，而不是停在连接失败面板
+                Net.Instance.NotifyServerLost("无法连接服务器（服务器可能已关闭），请重新登录。");
+                return;
+            }
             GetNode<Label>("%ResultTitle").Text = "连接失败";
             GetNode<Label>("%ResultReason").Text = $"（{ex.Message}）";
             GetNode<Label>("%ResultStats").Text = "请检查服务器是否运行，然后返回主菜单重试。";
@@ -663,6 +679,9 @@ public partial class Battle : Control
                     Net.Instance.PlaySfx("dead");
                     UpdateBattleBgm();
                     UpdateScoreBoard();
+                    // 阵亡后结晶之力选择已失效：自动关闭分支弹窗，避免点了无法选择也关不掉
+                    if (died.Side.ToString() == _mySide)
+                        _crystalPanel.Visible = false;
                 }
                 break;
             case HeroSwitchedEvent switched:

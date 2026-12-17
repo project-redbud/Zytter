@@ -34,7 +34,13 @@ builder.Services.AddSingleton<DraftLoopHost>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<DraftLoopHost>());
 
 // SignalR（JSON 协议，camelCase；Core 事件带 $type 多态判别）
-builder.Services.AddSignalR()
+builder.Services.AddSignalR(options =>
+{
+    // 更快发现掉线客户端/服务器：服务端每 5 秒心跳，15 秒无响应判定客户端超时
+    options.KeepAliveInterval = TimeSpan.FromSeconds(5);
+    options.ClientTimeoutInterval = TimeSpan.FromSeconds(15);
+    options.HandshakeTimeout = TimeSpan.FromSeconds(10);
+})
     .AddJsonProtocol(options =>
     {
         options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;

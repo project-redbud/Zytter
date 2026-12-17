@@ -25,6 +25,8 @@ public partial class Draft : Control
     private HBoxContainer _enemyPickSlots = null!;
     private VBoxContainer _orderBox = null!;
     private Button _confirmOrder = null!;
+    private Control _content = null!;
+    private Label _hint = null!;
 
     // 右侧英雄预览面板（点击候选英雄先预览，点【确定】才提交禁用/选用）
     private Label _previewName = null!;
@@ -62,6 +64,8 @@ public partial class Draft : Control
         _enemyPickSlots = GetNode<HBoxContainer>("%EnemyPickSlots");
         _orderBox = GetNode<VBoxContainer>("%OrderBox");
         _confirmOrder = GetNode<Button>("%ConfirmOrder");
+        _content = GetNode<Control>("%Content");
+        _hint = GetNode<Label>("%Hint");
         _previewName = GetNode<Label>("%PreviewName");
         _previewPortrait = GetNode<TextureRect>("%PreviewPortrait");
         _previewStats = GetNode<Label>("%PreviewStats");
@@ -110,6 +114,11 @@ public partial class Draft : Control
         catch (Exception ex)
         {
             AppendStatus($"加入禁选失败：{ex.Message}");
+            if (Net.IsConnectivityError(ex))
+            {
+                Net.Instance.NotifyServerLost("无法连接服务器（服务器可能已关闭），请重新登录。");
+                return;
+            }
             _ = Task.Run(async () =>
             {
                 await Task.Delay(3000);
@@ -153,6 +162,8 @@ public partial class Draft : Control
                 AppendStatus($"轮到{who}{action}一名英雄");
                 _confirmOrder.Visible = false;
                 _orderBox.Visible = false;
+                _content.Visible = true;
+                _hint.Text = "点击候选英雄查看大图与属性技能，再点右侧【确定】提交：禁用阶段 = 禁掉该英雄；选用阶段 = 选其出战";
                 ResetPreview();
                 if (Net.Instance.IsBot && _myTurn)
                     _ = BotActAsync(step.Kind);
@@ -176,7 +187,9 @@ public partial class Draft : Control
                 _orderingPhase = true;
                 _myTurn = true;
                 _stepRemaining = order.TimeoutSeconds;
-                AppendStatus("排序阶段：用下方三个下拉框决定出场顺序（1 号最先上场）");
+                AppendStatus("排序阶段：用下拉框决定出场顺序（1 号最先上场）");
+                _content.Visible = false; // 排序阶段隐藏候选池/预览，避免上下挤压
+                _hint.Text = "排序阶段：依次选择第 1、2、3 位出场的英雄，然后点【提交出场顺序】";
                 ResetPreview();
                 RebuildOrderBox();
                 if (Net.Instance.IsBot)
@@ -230,6 +243,24 @@ public partial class Draft : Control
             return;
         }
 
+        // 出场顺序头像预览（正方形，随下方下拉框选择实时更新）
+        var previewRow = new HBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+        previewRow.AddThemeConstantOverride("separation", 18);
+        var previewSlots = new List<TextureRect>();
+        for (int i = 0; i < _myPicks.Count; i++)
+        {
+            var portrait = new TextureRect
+            {
+                CustomMinimumSize = new Vector2(104, 104),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCovered,
+                MouseFilter = Control.MouseFilterEnum.Stop,
+            };
+            previewSlots.Add(portrait);
+            previewRow.AddChild(portrait);
+        }
+        _orderBox.AddChild(previewRow);
+
         for (int i = 0; i < _myPicks.Count; i++)
         {
             var row = new HBoxContainer();
@@ -243,6 +274,23 @@ public partial class Draft : Control
             _orderBox.AddChild(row);
             _orderButtons.Add(option);
         }
+
+        void RefreshPreview()
+        {
+            for (int i = 0; i < previewSlots.Count && i < _orderButtons.Count; i++)
+            {
+                int selected = _orderButtons[i].Selected;
+                if (selected < 0 || selected >= _myPicks.Count) continue;
+                int heroId = _myPicks[selected];
+                string path = Net.HeroPortrait(heroId);
+                previewSlots[i].Texture = ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+                previewSlots[i].TooltipText = _catalog.GetHero(heroId).Name;
+            }
+        }
+        foreach (var option in _orderButtons)
+            option.ItemSelected += _ => RefreshPreview();
+        RefreshPreview();
+
         _orderBox.Visible = true;
         _confirmOrder.Visible = true;
         _confirmOrder.Disabled = false;

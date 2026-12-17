@@ -38,6 +38,17 @@ public partial class Net : Node
     /// <summary>BGM/音效开关：--nobgm（或原版 -bgmoff）参数关闭；无头机器人模式自动关闭。</summary>
     public bool BgmEnabled { get; set; } = true;
 
+    private bool _connectionLostHandled;
+    private string _loginNotice = "";
+
+    /// <summary>取走并清空「连接断开」提示（登录界面显示用）。</summary>
+    public string ConsumeLoginNotice()
+    {
+        string message = _loginNotice;
+        _loginNotice = "";
+        return message;
+    }
+
     // ==================== 音频（复刻原版 BGM.java 播放逻辑） ====================
 
     private AudioStreamPlayer _bgm = null!;
@@ -240,26 +251,82 @@ public partial class Net : Node
 
     public static HubConnection BuildConnection(string serverUrl, string hub)
     {
-        return new HubConnectionBuilder()
+        var connection = new HubConnectionBuilder()
             .WithUrl($"{serverUrl}/hubs/{hub}", options => options.Transports = HttpTransportType.WebSockets)
+            .WithKeepAliveInterval(TimeSpan.FromSeconds(5))
+            .WithServerTimeout(TimeSpan.FromSeconds(15))
             .AddJsonProtocol(options =>
                 options.PayloadSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase)
             .Build();
+        connection.HandshakeTimeout = TimeSpan.FromSeconds(10);
+        return connection;
+    }
+
+    /// <summary>连接异常（服务器关闭/网络断开/握手超时）判断；业务规则拒绝属于 HubException 不算。</summary>
+    public static bool IsConnectivityError(Exception ex)
+    {
+        for (Exception? e = ex; e is not null; e = e.InnerException)
+        {
+            if (e is Microsoft.AspNetCore.SignalR.HubException) return false;
+            if (e is System.Net.Http.HttpRequestException
+                or System.Net.Sockets.SocketException
+                or System.Net.WebSockets.WebSocketException
+                or TimeoutException
+                or System.IO.IOException
+                or InvalidOperationException)
+                return true;
+        }
+        return false;
+    }
+
+    /// <summary>主动上报连接丢失（如加入对局/匹配时服务器已关闭），统一退回登录界面。</summary>
+    public void NotifyServerLost(string? message = null)
+    {
+        if (!string.IsNullOrEmpty(message))
+            _loginNotice = message;
+        CallDeferred(nameof(OnServerDisconnected), "client");
+    }
+
+    private Task OnHubClosed(string hubName, Exception? exception)
+    {
+        GD.PrintErr($"{hubName}连接断开：{exception?.Message}");
+        CallDeferred(nameof(OnServerDisconnected), hubName);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>服务器掉线：清除失效会话并退回登录界面（多 Hub 同时关闭只处理一次）。</summary>
+    private void OnServerDisconnected(string source)
+    {
+        if (_connectionLostHandled) return;
+        var tree = GetTree();
+        if (tree.CurrentScene is Login)
+            return;
+        _connectionLostHandled = true;
+        Token = "";
+        Username = "";
+        SaveSession();
+        Lobby = null;
+        Battle = null;
+        Chat = null;
+        if (string.IsNullOrEmpty(_loginNotice))
+            _loginNotice = "与服务器的连接已断开，请重新登录。";
+        tree.ChangeSceneToFile("res://scenes/Login.tscn");
     }
 
     public async Task EnsureLobbyAsync()
     {
         if (Lobby is not null) return;
         Lobby = BuildConnection(ServerUrl, "lobby");
-        Lobby.Closed += ex => { GD.PrintErr($"大厅连接断开：{ex?.Message}"); return Task.CompletedTask; };
+        Lobby.Closed += ex => OnHubClosed("大厅", ex);
         await Lobby.StartAsync();
+        _connectionLostHandled = false;
     }
 
     public async Task EnsureBattleAsync()
     {
         if (Battle is not null) return;
         Battle = BuildConnection(ServerUrl, "battle");
-        Battle.Closed += ex => { GD.PrintErr($"对局连接断开：{ex?.Message}"); return Task.CompletedTask; };
+        Battle.Closed += ex => OnHubClosed("对局", ex);
         await Battle.StartAsync();
     }
 
@@ -267,7 +334,7 @@ public partial class Net : Node
     {
         if (Chat is not null) return;
         Chat = BuildConnection(ServerUrl, "chat");
-        Chat.Closed += ex => { GD.PrintErr($"聊天连接断开：{ex?.Message}"); return Task.CompletedTask; };
+        Chat.Closed += ex => OnHubClosed("聊天", ex);
         await Chat.StartAsync();
     }
 

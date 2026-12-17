@@ -88,6 +88,24 @@ public static class MatchRecordsApi
     public static string Signed(int value) => value >= 0 ? $"+{value}" : value.ToString();
     public static string Fmt(double value) => value.ToString("0.##");
 
+    public static string ReasonText(string reason) => reason switch
+    {
+        "Annihilation" => "全灭",
+        "RoundExhausted" => "回合耗尽判定",
+        "Surrender" => "投降",
+        "Disconnect" => "掉线",
+        _ => reason,
+    };
+
+    /// <summary>服务器时间为 UTC（可能不带 Kind），统一转本地时间展示。</summary>
+    public static string FormatTime(DateTime time)
+    {
+        DateTime utc = time.Kind == DateTimeKind.Utc
+            ? time
+            : DateTime.SpecifyKind(time, DateTimeKind.Utc);
+        return utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
+    }
+
     /// <summary>段位阈值（与服务端 SeasonCalculator / 原版 getRank 一致）。</summary>
     public static string RankFor(int elo, int placementsLeft)
     {

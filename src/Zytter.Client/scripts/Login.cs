@@ -40,6 +40,9 @@ public partial class Login : Control
 
         _serverUrl.Text = Net.Instance.ServerUrl;
         _username.Text = Net.Instance.Username;
+        string notice = Net.Instance.ConsumeLoginNotice();
+        if (notice.Length > 0)
+            _status.Text = notice;
 
         // 机器人模式：--bot --botname=xxx 自动注册并匹配（验证用，不进大厅 UI）
         // 优先于会话恢复，避免残留会话导致机器人不匹配

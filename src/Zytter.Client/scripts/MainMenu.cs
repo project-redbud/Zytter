@@ -287,6 +287,11 @@ public partial class MainMenu : Control
         }
         catch (Exception ex)
         {
+            if (Net.IsConnectivityError(ex))
+            {
+                Net.Instance.NotifyServerLost("与服务器的连接已断开，请重新登录。");
+                return;
+            }
             _status.Text = $"匹配失败：{ex.Message}";
         }
         finally
@@ -440,6 +445,11 @@ public partial class MainMenu : Control
         }
         catch (Exception ex)
         {
+            if (Net.IsConnectivityError(ex))
+            {
+                Net.Instance.NotifyServerLost("与服务器的连接已断开，请重新登录。");
+                return;
+            }
             _status.Text = $"进入单人练习失败：{ex.Message}";
             SetButtonsEnabled(true);
         }

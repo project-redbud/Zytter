@@ -66,7 +66,7 @@ size_flags_vertical = 3
 
 [node name="SummaryBox" type="VBoxContainer" parent="Root/Body/SummaryPanel"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 14
 
 [node name="SummaryTitle" type="Label" parent="Root/Body/SummaryPanel/SummaryBox"]
 layout_mode = 2
@@ -74,10 +74,6 @@ text = "比赛结算"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 26
 theme_override_colors/font_color = Color(0.78, 0.08, 0.52, 1)
-
-[node name="Spacer1" type="Control" parent="Root/Body/SummaryPanel/SummaryBox"]
-layout_mode = 2
-size_flags_vertical = 3
 
 [node name="SummaryRating" type="Label" parent="Root/Body/SummaryPanel/SummaryBox"]
 unique_name_in_owner = true
@@ -104,9 +100,35 @@ autowrap_mode = 3
 theme_override_font_sizes/font_size = 22
 theme_override_colors/font_color = Color(0.37, 0.62, 0.63, 1)
 
-[node name="Spacer2" type="Control" parent="Root/Body/SummaryPanel/SummaryBox"]
+[node name="Spacer" type="Control" parent="Root/Body/SummaryPanel/SummaryBox"]
 layout_mode = 2
 size_flags_vertical = 3
+
+[node name="SummaryRound" type="Label" parent="Root/Body/SummaryPanel/SummaryBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "回合数：—"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="SummaryReason" type="Label" parent="Root/Body/SummaryPanel/SummaryBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "胜负原因：—"
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 15
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="SummaryTime" type="Label" parent="Root/Body/SummaryPanel/SummaryBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "时间：—"
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 13
+theme_override_colors/font_color = Color(0.55, 0.45, 0.55, 1)
 
 [node name="Back" type="Button" parent="Root/Body/SummaryPanel/SummaryBox"]
 unique_name_in_owner = true
