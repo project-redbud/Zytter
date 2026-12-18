@@ -313,29 +313,49 @@ public partial class Net : Node
         tree.ChangeSceneToFile("res://scenes/Login.tscn");
     }
 
+    /// <summary>
+    /// 建立并启动一个 Hub 连接：仅在连接已处于 Connected 时复用；
+    /// 启动失败（服务器不可达/地址错误/超时）时必须释放并清空引用，否则残留的未连接对象
+    /// 会让后续点击直接抛 "InvokeCoreAsync cannot be called if the connection is not active"。
+    /// </summary>
+    private static async Task<HubConnection> OpenConnectionAsync(HubConnection? existing, string serverUrl, string hub, Func<Exception?, Task> closedHandler)
+    {
+        if (existing is not null && existing.State == HubConnectionState.Connected)
+            return existing;
+        if (existing is not null)
+        {
+            try { await existing.DisposeAsync(); }
+            catch { /* 旧连接已失效，忽略释放异常 */ }
+        }
+        var connection = BuildConnection(serverUrl, hub);
+        connection.Closed += closedHandler;
+        try
+        {
+            await connection.StartAsync();
+            return connection;
+        }
+        catch
+        {
+            try { await connection.DisposeAsync(); }
+            catch { /* 忽略 */ }
+            throw;
+        }
+    }
+
     public async Task EnsureLobbyAsync()
     {
-        if (Lobby is not null) return;
-        Lobby = BuildConnection(ServerUrl, "lobby");
-        Lobby.Closed += ex => OnHubClosed("大厅", ex);
-        await Lobby.StartAsync();
+        Lobby = await OpenConnectionAsync(Lobby, ServerUrl, "lobby", ex => OnHubClosed("大厅", ex));
         _connectionLostHandled = false;
     }
 
     public async Task EnsureBattleAsync()
     {
-        if (Battle is not null) return;
-        Battle = BuildConnection(ServerUrl, "battle");
-        Battle.Closed += ex => OnHubClosed("对局", ex);
-        await Battle.StartAsync();
+        Battle = await OpenConnectionAsync(Battle, ServerUrl, "battle", ex => OnHubClosed("对局", ex));
     }
 
     public async Task EnsureChatAsync()
     {
-        if (Chat is not null) return;
-        Chat = BuildConnection(ServerUrl, "chat");
-        Chat.Closed += ex => OnHubClosed("聊天", ex);
-        await Chat.StartAsync();
+        Chat = await OpenConnectionAsync(Chat, ServerUrl, "chat", ex => OnHubClosed("聊天", ex));
     }
 
     // ==================== 静态资源工具 ====================

@@ -223,7 +223,11 @@ public partial class Login : Control
         }
         catch (Exception ex)
         {
-            _status.Text = $"连接服务器失败：{ex.Message}";
+            // SignalR/HttpClient 常把真正原因放在 InnerException（如 Connection refused / timeout）
+            string detail = ex.InnerException is null
+                ? ex.Message
+                : $"{ex.Message}（{ex.InnerException.Message}）";
+            _status.Text = $"连接服务器失败：{detail}";
         }
         finally
         {
