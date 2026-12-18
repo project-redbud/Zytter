@@ -24,6 +24,7 @@ Net="*res://scripts/Net.cs"
 window/size/viewport_width=1366
 window/size/viewport_height=768
 window/stretch/mode="canvas_items"
+window/handheld/orientation=0
 
 [dotnet]
 
@@ -33,3 +34,4 @@ project/assembly_name="Zytter.Client"
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true

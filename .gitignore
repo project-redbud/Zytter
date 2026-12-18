@@ -25,3 +25,6 @@ GodotSharp/
 
 # 内部文档
 docs_internal/
+
+# Android 导出产物
+src/Zytter.Client/build/
