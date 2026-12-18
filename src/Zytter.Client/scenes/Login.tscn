@@ -120,6 +120,15 @@ theme_override_font_sizes/font_size = 18
 text = "注册入口"
 flat = true
 
+[node name="OfflineLink" type="Button" parent="Links"]
+unique_name_in_owner = true
+layout_mode = 2
+tooltip_text = "无需服务器，进入本地单人练习（人机 B/P 与对战）"
+theme_override_colors/font_color = Color(0.902, 0.4, 0.514, 1)
+theme_override_font_sizes/font_size = 18
+text = "离线模式"
+flat = true
+
 [node name="BlogLink" type="Button" parent="Links" unique_id=814452977]
 unique_name_in_owner = true
 layout_mode = 2

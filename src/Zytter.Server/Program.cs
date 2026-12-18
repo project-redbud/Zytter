@@ -2,7 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Zytter.Server.Auth;
 using Zytter.Server.Features.Accounts;
-using Zytter.Server.Features.Ai;
+using Zytter.Core.Ai;
 using Zytter.Server.Features.Battle;
 using Zytter.Server.Features.Drafting;
 using Zytter.Server.Features.Matchmaking;

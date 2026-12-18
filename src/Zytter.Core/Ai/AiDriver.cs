@@ -5,7 +5,7 @@ using Zytter.Core.Data;
 using Zytter.Core.Drafting;
 using Zytter.Core.Heroes;
 
-namespace Zytter.Server.Features.Ai;
+namespace Zytter.Core.Ai;
 
 /// <summary>
 /// 单人练习模式的 AI 驱动服务：被禁选/对局循环宿主调用，

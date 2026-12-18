@@ -20,9 +20,14 @@ public partial class Net : Node
     public string Token { get; set; } = "";
     public string Username { get; set; } = "";
 
-    public HubConnection? Lobby { get; private set; }
-    public HubConnection? Battle { get; private set; }
-    public HubConnection? Chat { get; private set; }
+    public IGameHub? Lobby { get; private set; }
+    public IGameHub? Battle { get; private set; }
+    public IGameHub? Chat { get; private set; }
+
+    /// <summary>离线模式：不连接服务器，单人练习由 <see cref="OfflineHost"/> 在进程内驱动。</summary>
+    public bool IsOffline { get; private set; }
+
+    private OfflineHost _offline = null!;
 
     /// <summary>匹配成功后的对局信息。</summary>
     public Guid RoomId { get; set; }
@@ -67,6 +72,10 @@ public partial class Net : Node
 
         // 读取玩家设置（窗口模式/分辨率/音量）并确保 Music/Sfx 音频总线存在
         GameSettings.Initialize();
+
+        // 离线单人练习宿主（常驻，仅在离线模式下启用固定节拍驱动）
+        _offline = new OfflineHost { Name = "OfflineHost" };
+        AddChild(_offline);
 
         // 命令行参数：--nobgm / -bgmoff 关闭音频；--bot 进入无头机器人模式
         var args = OS.GetCmdlineUserArgs();
@@ -289,6 +298,7 @@ public partial class Net : Node
 
     private Task OnHubClosed(string hubName, Exception? exception)
     {
+        if (IsOffline) return Task.CompletedTask; // 离线模式下释放旧在线连接不应触发回登录
         GD.PrintErr($"{hubName}连接断开：{exception?.Message}");
         CallDeferred(nameof(OnServerDisconnected), hubName);
         return Task.CompletedTask;
@@ -297,6 +307,7 @@ public partial class Net : Node
     /// <summary>服务器掉线：清除失效会话并退回登录界面（多 Hub 同时关闭只处理一次）。</summary>
     private void OnServerDisconnected(string source)
     {
+        if (IsOffline) return;
         if (_connectionLostHandled) return;
         var tree = GetTree();
         if (tree.CurrentScene is Login)
@@ -318,7 +329,7 @@ public partial class Net : Node
     /// 启动失败（服务器不可达/地址错误/超时）时必须释放并清空引用，否则残留的未连接对象
     /// 会让后续点击直接抛 "InvokeCoreAsync cannot be called if the connection is not active"。
     /// </summary>
-    private static async Task<HubConnection> OpenConnectionAsync(HubConnection? existing, string serverUrl, string hub, Func<Exception?, Task> closedHandler)
+    private static async Task<IGameHub> OpenConnectionAsync(IGameHub? existing, string serverUrl, string hub, Func<Exception?, Task> closedHandler)
     {
         if (existing is not null && existing.State == HubConnectionState.Connected)
             return existing;
@@ -327,7 +338,7 @@ public partial class Net : Node
             try { await existing.DisposeAsync(); }
             catch { /* 旧连接已失效，忽略释放异常 */ }
         }
-        var connection = BuildConnection(serverUrl, hub);
+        var connection = new SignalRGameHub(BuildConnection(serverUrl, hub));
         connection.Closed += closedHandler;
         try
         {
@@ -342,19 +353,92 @@ public partial class Net : Node
         }
     }
 
+    // ==================== 离线模式 ====================
+
+    /// <summary>进入离线模式：不连接服务器，主界面仅开放本地图鉴与单人练习。</summary>
+    public void EnterOfflineMode()
+    {
+        if (IsOffline) return;
+        // 先置位离线标记：随后释放可能存在的在线连接时，Closed 回调会被忽略
+        IsOffline = true;
+        var lobby = Lobby;
+        var battle = Battle;
+        var chat = Chat;
+        Lobby = null;
+        Battle = null;
+        Chat = null;
+        _ = DisposeQuietlyAsync(lobby);
+        _ = DisposeQuietlyAsync(battle);
+        _ = DisposeQuietlyAsync(chat);
+        Token = "";
+        Username = "离线玩家";
+        RoomId = Guid.Empty;
+        Side = "A";
+        _connectionLostHandled = false;
+        _offline.Reset();
+    }
+
+    /// <summary>退出离线模式回到登录界面（不主动改写磁盘上的在线会话文件）。</summary>
+    public void ExitOfflineMode()
+    {
+        if (!IsOffline) return;
+        IsOffline = false;
+        _offline.Reset();
+        Lobby = null;
+        Battle = null;
+        Chat = null;
+        Token = "";
+        Username = "";
+        RoomId = Guid.Empty;
+        Side = "A";
+    }
+
+    /// <summary>开始离线单人练习（本地禁选 + 本地权威战斗 + AI 对手），返回房间信息供界面跳转。</summary>
+    public MatchFoundDto StartOfflinePractice()
+    {
+        if (!IsOffline) EnterOfflineMode();
+        var found = _offline.StartPractice();
+        RoomId = found.RoomId;
+        Side = found.Side;
+        return found;
+    }
+
+    private static async Task DisposeQuietlyAsync(IGameHub? hub)
+    {
+        if (hub is null) return;
+        try { await hub.DisposeAsync(); }
+        catch { /* 忽略 */ }
+    }
+
     public async Task EnsureLobbyAsync()
     {
+        if (IsOffline)
+        {
+            Lobby = _offline.LobbyHub;
+            _connectionLostHandled = false;
+            return;
+        }
         Lobby = await OpenConnectionAsync(Lobby, ServerUrl, "lobby", ex => OnHubClosed("大厅", ex));
         _connectionLostHandled = false;
     }
 
     public async Task EnsureBattleAsync()
     {
+        if (IsOffline)
+        {
+            Battle = _offline.BattleHub;
+            return;
+        }
         Battle = await OpenConnectionAsync(Battle, ServerUrl, "battle", ex => OnHubClosed("对局", ex));
     }
 
     public async Task EnsureChatAsync()
     {
+        if (IsOffline)
+        {
+            Chat = _offline.ChatHub;
+            return;
+        }
         Chat = await OpenConnectionAsync(Chat, ServerUrl, "chat", ex => OnHubClosed("聊天", ex));
     }
 

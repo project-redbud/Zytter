@@ -2,7 +2,7 @@ using Zytter.Core.Battle;
 using Zytter.Core.Data;
 using Zytter.Core.Heroes;
 
-namespace Zytter.Server.Features.Ai;
+namespace Zytter.Core.Ai;
 
 /// <summary>
 /// 单人练习模式的服务器侧 AI 决策（纯函数式启发策略，无状态）。

@@ -1,5 +1,5 @@
 using Microsoft.AspNetCore.SignalR;
-using Zytter.Server.Features.Ai;
+using Zytter.Core.Ai;
 using Zytter.Server.Features.Battle;
 using Zytter.Server.Hubs;
 

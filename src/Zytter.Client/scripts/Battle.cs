@@ -1177,6 +1177,12 @@ public partial class Battle : Control
     /// <summary>弹出复刻原版 BalanceGame 的结算窗口（读取服务器权威结算数据：ELO±/Rating/ADR/PICK/BAN）。</summary>
     private void OpenSettlement(BattleEndedEvent ended)
     {
+        // 离线模式没有服务器战绩记录：直接展示本地结算面板
+        if (Net.Instance.IsOffline)
+        {
+            ShowResultPanel(ended);
+            return;
+        }
         var scene = ResourceLoader.Exists("res://scenes/Settlement.tscn")
             ? ResourceLoader.Load<PackedScene>("res://scenes/Settlement.tscn")
             : null;

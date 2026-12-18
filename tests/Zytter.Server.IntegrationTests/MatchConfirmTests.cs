@@ -15,6 +15,8 @@ public class MatchConfirmTests
     {
         var connection = new HubConnectionBuilder()
             .WithUrl($"{ServerUrl}/hubs/lobby", options => options.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.WebSockets)
+            .WithKeepAliveInterval(TimeSpan.FromSeconds(5))
+            .WithServerTimeout(TimeSpan.FromSeconds(15))
             .AddJsonProtocol(options =>
                 options.PayloadSerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase)
             .Build();

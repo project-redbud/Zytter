@@ -35,6 +35,8 @@ public class EndToEndBattleTests
     {
         var connection = new HubConnectionBuilder()
             .WithUrl($"{ServerUrl}/hubs/{hub}", options => options.Transports = Microsoft.AspNetCore.Http.Connections.HttpTransportType.WebSockets)
+            .WithKeepAliveInterval(TimeSpan.FromSeconds(5))
+            .WithServerTimeout(TimeSpan.FromSeconds(15))
             .AddJsonProtocol(options =>
             {
                 // 与服务端 PayloadSerializerOptions 保持一致（camelCase）

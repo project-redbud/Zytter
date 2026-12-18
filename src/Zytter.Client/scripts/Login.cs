@@ -15,6 +15,7 @@ public partial class Login : Control
     private LineEdit _password = null!;
     private Button _enterGame = null!;
     private Button _registerLink = null!;
+    private Button _offlineLink = null!;
     private Button _blogLink = null!;
     private Button _quitLink = null!;
     private Button _copyrightLink = null!;
@@ -22,11 +23,16 @@ public partial class Login : Control
 
     public override void _Ready()
     {
+        // 登录界面始终属于在线上下文：若曾处于离线模式（异常返回等）先退出离线状态
+        if (Net.Instance.IsOffline)
+            Net.Instance.ExitOfflineMode();
+
         _serverUrl = GetNode<LineEdit>("%ServerUrl");
         _username = GetNode<LineEdit>("%Username");
         _password = GetNode<LineEdit>("%Password");
         _enterGame = GetNode<Button>("%EnterGame");
         _registerLink = GetNode<Button>("%RegisterLink");
+        _offlineLink = GetNode<Button>("%OfflineLink");
         _blogLink = GetNode<Button>("%BlogLink");
         _quitLink = GetNode<Button>("%QuitLink");
         _copyrightLink = GetNode<Button>("%CopyrightLink");
@@ -34,6 +40,7 @@ public partial class Login : Control
 
         _enterGame.Pressed += OnLoginPressed;
         _registerLink.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/Register.tscn");
+        _offlineLink.Pressed += OnOfflinePressed;
         _blogLink.Pressed += () => OS.ShellOpen("https://www.wrss.org/zytter");
         _quitLink.Pressed += () => GetTree().Quit();
         _copyrightLink.Pressed += () => OS.ShellOpen("https://hzxl.wiki/zytter");
@@ -199,6 +206,13 @@ public partial class Login : Control
             GD.PrintErr($"[bot] 失败：{ex}");
             GetTree().Quit(1);
         }
+    }
+
+    /// <summary>离线模式：不连接服务器，直接进入本地主界面使用单人练习（人机对战）。</summary>
+    private void OnOfflinePressed()
+    {
+        Net.Instance.EnterOfflineMode();
+        GetTree().ChangeSceneToFile("res://scenes/MainMenu.tscn");
     }
 
     private async void OnLoginPressed()

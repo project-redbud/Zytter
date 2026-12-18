@@ -86,15 +86,23 @@ public partial class MainMenu : Control
         GetNode<Button>("%ExitConfirmYes").Pressed += () => GetTree().Quit();
         GetNode<Button>("%ExitConfirmNo").Pressed += () => _exitConfirmOverlay.Visible = false;
         _heroes.Pressed += () => OpenModal("res://scenes/HeroesList.tscn", "英雄 & 物品图鉴");
-        _personal.Pressed += () => OpenModal("res://scenes/Personal.tscn", "账号信息");
-        _rankList.Pressed += () => OpenModal("res://scenes/Season.tscn", "赛季数据");
+        _personal.Pressed += () =>
+        {
+            if (Net.Instance.IsOffline) { _status.Text = "离线模式不支持账号信息，请登录后查看。"; return; }
+            OpenModal("res://scenes/Personal.tscn", "账号信息");
+        };
+        _rankList.Pressed += () =>
+        {
+            if (Net.Instance.IsOffline) { _status.Text = "离线模式不支持赛季数据，请登录后查看。"; return; }
+            OpenModal("res://scenes/Season.tscn", "赛季数据");
+        };
         _logout.Pressed += OnLogoutPressed;
 
         _acceptBtn.Pressed += () => _acceptTcs?.TrySetResult(true);
         _declineBtn.Pressed += () => _acceptTcs?.TrySetResult(false);
 
-        // 未登录（会话失效或手动返回）：退回登录
-        if (string.IsNullOrEmpty(Net.Instance.Token))
+        // 未登录（会话失效或手动返回）：退回登录；离线模式无需令牌
+        if (!Net.Instance.IsOffline && string.IsNullOrEmpty(Net.Instance.Token))
         {
             GetTree().ChangeSceneToFile("res://scenes/Login.tscn");
             return;
@@ -149,6 +157,23 @@ public partial class MainMenu : Control
 
     private async Task InitAsync()
     {
+        // 离线模式：不访问服务器，仅开放图鉴与单人练习
+        if (Net.Instance.IsOffline)
+        {
+            _usernameText = Net.Instance.Username;
+            _username.Text = _usernameText;
+            _serverStatus.Text = "[离线模式] 本地人机练习";
+            _eloValue.Text = "—";
+            _rankValue.Text = "离线";
+            _placeValue.Text = "—";
+            _logout.Text = "退出离线";
+            _loadingTip.Visible = false;
+            SetButtonsEnabled(true);
+            _status.Text = "离线模式：点击「单人练习」与电脑对战（禁选 → 战斗 → 结算）";
+            await Task.CompletedTask;
+            return;
+        }
+
         // 重复登录防御：若该账号已被其他客户端占用，清除会话并退回登录界面
         try
         {
@@ -220,6 +245,11 @@ public partial class MainMenu : Control
 
     private async void OnMatchPressed()
     {
+        if (Net.Instance.IsOffline)
+        {
+            _status.Text = "离线模式不支持天梯匹配，请使用「单人练习」。";
+            return;
+        }
         if (_matching)
         {
             _ = CancelMatchAsync();
@@ -429,6 +459,14 @@ public partial class MainMenu : Control
 
     private async void OnAiMatchPressed()
     {
+        if (Net.Instance.IsOffline)
+        {
+            Net.Instance.PlaySfx("gamematchisready");
+            var practice = Net.Instance.StartOfflinePractice();
+            _status.Text = $"已进入离线单人练习，对手：{practice.OpponentName}，进入禁选……";
+            GetTree().ChangeSceneToFile("res://scenes/Draft.tscn");
+            return;
+        }
         SetButtonsEnabled(false);
         _status.Text = "正在进入单人练习……";
         try
@@ -478,6 +516,12 @@ public partial class MainMenu : Control
 
     private async void OnLogoutPressed()
     {
+        if (Net.Instance.IsOffline)
+        {
+            Net.Instance.ExitOfflineMode();
+            GetTree().ChangeSceneToFile("res://scenes/Login.tscn");
+            return;
+        }
         try
         {
             // 释放在线占用，允许同账号稍后重新登录
@@ -503,11 +547,12 @@ public partial class MainMenu : Control
 
     private void SetButtonsEnabled(bool enabled)
     {
-        _match.Disabled = !enabled || _matching;
+        bool online = !Net.Instance.IsOffline;
+        _match.Disabled = !enabled || _matching || !online;
         _aiMatch.Disabled = !enabled;
         _heroes.Disabled = !enabled;
-        _rankList.Disabled = !enabled;
-        _personal.Disabled = !enabled;
+        _rankList.Disabled = !enabled || !online;
+        _personal.Disabled = !enabled || !online;
         _logout.Disabled = !enabled;
     }
 }

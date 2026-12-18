@@ -2,7 +2,7 @@ using System.Collections.Concurrent;
 using Microsoft.AspNetCore.SignalR;
 using Zytter.Core.Data;
 using Zytter.Core.Drafting;
-using Zytter.Server.Features.Ai;
+using Zytter.Core.Ai;
 using Zytter.Server.Features.Battle;
 using Zytter.Server.Hubs;
 
