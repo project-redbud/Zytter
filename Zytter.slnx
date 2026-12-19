@@ -10,4 +10,7 @@
     <Project Path="tests/Zytter.Core.Tests/Zytter.Core.Tests.csproj" />
     <Project Path="tests/Zytter.Server.IntegrationTests/Zytter.Server.IntegrationTests.csproj" />
   </Folder>
+  <Folder Name="/tools/">
+    <Project Path="tools/Zytter.Bench/Zytter.Bench.csproj" />
+  </Folder>
 </Solution>

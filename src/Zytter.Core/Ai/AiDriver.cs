@@ -17,6 +17,9 @@ public sealed class AiDriver
 {
     private readonly GameDataCatalog _catalog = GameDataCatalog.LoadDefault();
 
+    /// <summary>禁选阶段 AI 使用的随机源。默认线程共享；平衡性测试脚本可注入固定种子以复现实验。</summary>
+    public Random Rng { get; set; } = Random.Shared;
+
     /// <summary>房间 → 已购物的 NextRound（每个商店回合只购物一次）。</summary>
     private readonly ConcurrentDictionary<Guid, int> _shoppedRound = new();
 
@@ -62,7 +65,7 @@ public sealed class AiDriver
             var state = _draftPlans.GetValue(draft, static _ => new DraftPlanState());
             if (state.Plan is null)
             {
-                state.Plan = AiDraftStrategy.ChoosePlan(_catalog, available, ownPicks, enemyPicks, Random.Shared);
+                state.Plan = AiDraftStrategy.ChoosePlan(_catalog, available, ownPicks, enemyPicks, Rng);
             }
             else
             {
@@ -79,13 +82,13 @@ public sealed class AiDriver
             {
                 if (kind == "ban")
                 {
-                    int banId = AiDraftStrategy.ChooseBan(_catalog, plan, available, ownPicks, enemyPicks, Random.Shared);
+                    int banId = AiDraftStrategy.ChooseBan(_catalog, plan, available, ownPicks, enemyPicks, Rng);
                     state.LastDecision = $"{plan.DisplayName} Ban {banId}";
                     draft.Ban(aiSide, banId);
                 }
                 else
                 {
-                    int pickId = AiDraftStrategy.ChoosePick(_catalog, plan, available, ownPicks, enemyPicks, Random.Shared);
+                    int pickId = AiDraftStrategy.ChoosePick(_catalog, plan, available, ownPicks, enemyPicks, Rng);
                     state.LastDecision = $"{plan.DisplayName} Pick {pickId}";
                     draft.Pick(aiSide, pickId);
                 }

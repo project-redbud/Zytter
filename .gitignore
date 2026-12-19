@@ -31,3 +31,6 @@ src/Zytter.Client/build/
 
 # 发布产物
 publish/
+
+# AI 平衡性测试输出（基准数据库与报告）
+bench-data/
