@@ -138,6 +138,62 @@ public class ResolutionAndAiTests
     }
 
     [Fact]
+    public void AiBasicAttackEquipmentFollowsStrengthOrderNotHeroLineup()
+    {
+        // 普攻系英雄（罗天杰4 / 刘珂明10 / 刘晓释2）统一按 青烟 > 猎杀者 > 鹰角弓 的强度顺序，不再按英雄/阵容区分
+        foreach (int heroId in new[] { 4, 10, 2 })
+        {
+            var session = BattleTestHelper.CreateSession(seed: (ulong)(10 + heroId), rosterA: new[] { heroId }, rosterB: new[] { 5 });
+            var order = AiBrain.DesiredEquipmentOrder(session, BattleSide.A);
+            int qing = order.ToList().IndexOf(15);  // 长剑-朝醉青烟（最强）
+            int hunter = order.ToList().IndexOf(17); // 狩猎者匕首
+            int bow = order.ToList().IndexOf(16);    // 鹰角弓（最弱）
+            Assert.True(qing >= 0 && hunter >= 0 && bow >= 0, $"hero {heroId} 缺少普攻装备候选");
+            Assert.True(qing < hunter && hunter < bow, $"hero {heroId} 普攻装备顺序应为 青烟→猎杀者→鹰角弓");
+        }
+    }
+
+    [Fact]
+    public void AiBuysBestAffordableEquipmentWithLimitedGold()
+    {
+        static void SetGold(BattlePlayer player, int target)
+        {
+            int diff = target - player.Wallet.Gold;
+            if (diff > 0) player.Wallet.Add(diff);
+            else if (diff < 0) player.Wallet.Spend(-diff);
+        }
+
+        // 罗天杰（普攻系）：金币 4 买不起红月(6)/青烟(10)/猎杀者(8)，买得起的下一档鹰角弓(4)
+        var poor = BattleTestHelper.CreateSession(seed: 30, rosterA: new[] { 4 }, rosterB: new[] { 5 });
+        BattleTestHelper.EnterActionPhase(poor, 5);
+        BattleTestHelper.PlayRound(poor, new SkipAction(), new SkipAction());
+        Assert.Equal(BattlePhase.Shop, poor.Phase);
+        SetGold(poor.PlayerA, 4); // 回合本身已给 7 金币，这里精确设为 4
+        Assert.Equal(4, poor.PlayerA.Wallet.Gold);
+        Assert.Equal(16, AiBrain.ChooseShopPurchase(poor, BattleSide.A)); // 鹰角弓
+
+        // 金币 20：先买红月(6)+升级二阶(6)，剩 8 时买得起的最高档是猎杀者(8)，而不是攒钱等青烟，也不是按英雄选
+        var rich = BattleTestHelper.CreateSession(seed: 31, rosterA: new[] { 10 }, rosterB: new[] { 5 });
+        BattleTestHelper.EnterActionPhase(rich, 5);
+        BattleTestHelper.PlayRound(rich, new SkipAction(), new SkipAction());
+        SetGold(rich.PlayerA, 20);
+        DrainShop(rich);
+        Assert.Contains(27, rich.PlayerA.Box.Items); // 二阶红月神杖
+        Assert.Contains(17, rich.PlayerA.Box.Items); // 猎杀者（剩 8 金币能买的最强普攻装）
+
+        // 金币 30：买完红月升级后剩 18，直接买最强普攻装青烟(10)，不再选猎杀者/鹰角弓
+        var richest = BattleTestHelper.CreateSession(seed: 32, rosterA: new[] { 4 }, rosterB: new[] { 5 });
+        BattleTestHelper.EnterActionPhase(richest, 5);
+        BattleTestHelper.PlayRound(richest, new SkipAction(), new SkipAction());
+        SetGold(richest.PlayerA, 30);
+        DrainShop(richest);
+        Assert.Contains(27, richest.PlayerA.Box.Items);
+        Assert.Contains(15, richest.PlayerA.Box.Items); // 青烟
+        Assert.DoesNotContain(17, richest.PlayerA.Box.Items);
+        Assert.DoesNotContain(16, richest.PlayerA.Box.Items);
+    }
+
+    [Fact]
     public void AiBanIsRandomNotFixed()
     {
         var available = Enumerable.Range(1, 12).ToList();

@@ -130,25 +130,11 @@ public static class AiBrain
             }
             else
             {
-                // 普攻系：按英雄特性首选对应装备
-                switch (hero.Id)
-                {
-                    case 4: // 罗天杰：暴怒/断骨剑围绕普攻 → 鹰角弓
-                        list.Add(EagleBowId);
-                        list.Add(QingyanSwordId);
-                        list.Add(HunterDaggerId);
-                        break;
-                    case 10: // 刘珂明：剑舞/月光剑重物理爆发 → 猎杀者
-                        list.Add(HunterDaggerId);
-                        list.Add(QingyanSwordId);
-                        list.Add(EagleBowId);
-                        break;
-                    default: // 刘晓释/维多利娜等普攻系 → 青烟（长剑-朝醉青烟）
-                        list.Add(QingyanSwordId);
-                        list.Add(HunterDaggerId);
-                        list.Add(EagleBowId);
-                        break;
-                }
+                // 普攻系：鹰角弓 → 猎杀者 → 青烟 强度递增，统一按「青烟 > 猎杀者 > 鹰角弓」排序，
+                // 不按英雄/阵容区分；有钱就买更好的，钱不够则买得起的下一档（见 ChooseShopPurchase）
+                list.Add(QingyanSwordId);
+                list.Add(HunterDaggerId);
+                list.Add(EagleBowId);
             }
         }
 
@@ -205,20 +191,23 @@ public static class AiBrain
         if (ownsRed && !ownsRed2)
         {
             int upgradeCost = catalog.GetItem(RedMoonStaffId).Gold;
-            return gold >= upgradeCost ? RedMoonStaffId : null;
+            if (gold >= upgradeCost)
+                return RedMoonStaffId;
+            // 买不起升级时继续往下看是否有买得起的其他装备
         }
 
         // 装备槽最多两件（盒中待穿 + 已穿戴）；满两件不再买新装备
         if (OwnedEquipmentCount(player, catalog) >= 2)
             return null;
 
-        // 3. 按优先级购买第一件尚未拥有且买得起的装备；买不起则攒钱，不降级乱买
+        // 3. 按优先级购买尚未拥有且买得起的装备：有钱就买好的（列表靠前=更强），
+        //    当前最优买不起时继续找下一档买得起的，不空攒；全部买不起/已拥有则返回 null
         foreach (int candidate in DesiredEquipmentOrder(session, side))
         {
             if (candidate == RedMoonStaffTier2Id) continue;
             if (candidate == RedMoonStaffId)
             {
-                if (ownsRed || ownsRed2) continue;
+                if (ownsRed2) continue; // 已升二阶不再重复购买；已有一阶时允许购买第二次用于升级
             }
             else if (OwnsEquipment(player, candidate))
             {
@@ -226,7 +215,7 @@ public static class AiBrain
             }
             int cost = catalog.GetItem(candidate).Gold;
             if (gold < cost)
-                return null;
+                continue; // 买不起更强的这一档 → 看下一档
             return candidate;
         }
         return null;
