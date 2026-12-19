@@ -130,6 +130,13 @@ autowrap_mode = 3
 theme_override_font_sizes/font_size = 13
 theme_override_colors/font_color = Color(0.55, 0.45, 0.55, 1)
 
+[node name="ExportLog" type="Button" parent="Root/Body/SummaryPanel/SummaryBox"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 46)
+layout_mode = 2
+tooltip_text = "将对局历史导出为 zytter-时间.txt"
+text = "导出日志"
+
 [node name="Back" type="Button" parent="Root/Body/SummaryPanel/SummaryBox"]
 unique_name_in_owner = true
 custom_minimum_size = Vector2(0, 46)
@@ -141,5 +148,6 @@ unique_name_in_owner = true
 layout_mode = 2
 text = ""
 horizontal_alignment = 1
+autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
 theme_override_colors/font_color = Color(0.55, 0.45, 0.55, 1)

@@ -24,11 +24,14 @@ Net="*res://scripts/Net.cs"
 window/size/viewport_width=1366
 window/size/viewport_height=768
 window/stretch/mode="canvas_items"
-window/handheld/orientation=0
 
 [dotnet]
 
 project/assembly_name="Zytter.Client"
+
+[gui]
+
+theme/custom="res://theme.tres"
 
 [rendering]
 

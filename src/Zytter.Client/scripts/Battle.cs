@@ -113,7 +113,13 @@ public partial class Battle : Control
     private readonly System.Collections.Concurrent.ConcurrentQueue<string> _chatQueue = new();
     private Label _scoreBoard = null!;
     private PanelContainer _resultPanel = null!;
+    private Button _resultExport = null!;
+    private Label _resultExportHint = null!;
     private BattleFx _fx = null!;
+
+    /// <summary>本次对局全量日志（纯文本，供结算界面「导出日志」写入 txt）。</summary>
+    private readonly List<string> _logLines = new();
+    private string _exportLogText = "";
 
     // 技能状态信息（purity/kill_chance/oracle），用于动态 tooltip 与神谕提示
     private readonly Dictionary<string, Dictionary<string, int>> _skillInfo = new()
@@ -209,6 +215,10 @@ public partial class Battle : Control
         _branch3 = GetNode<Button>("%Branch3");
         _scoreBoard = GetNode<Label>("%ScoreBoard");
         _resultPanel = GetNode<PanelContainer>("%ResultPanel");
+        _resultExport = GetNode<Button>("%ResultExport");
+        _resultExportHint = GetNode<Label>("%ResultExportHint");
+        _resultExportHint.Visible = false;
+        _resultExport.Pressed += OnExportLogPressed;
         _luckBanner = GetNode<Label>("%LuckBanner");
         _confirmPanel = GetNode<PanelContainer>("%ConfirmPanel");
         GetNode<Button>("%ResultBack").Pressed += OnBackPressed;
@@ -1297,6 +1307,7 @@ public partial class Battle : Control
             win.Token = Net.Instance.Token;
             win.MySide = _mySide;
             win.Exclusive = true;
+            win.ExportLogText = BuildExportLogText($"结果：{ResultWinnerText(ended)}（{ResultReasonText(ended)}）");
             AddChild(win);
             win.PopupCentered();
         }
@@ -1306,32 +1317,40 @@ public partial class Battle : Control
         }
     }
 
+    private string ResultWinnerText(BattleEndedEvent ended) =>
+        ended.Winner is null ? "平局" : (ended.Winner.Value.ToString() == _mySide ? "胜利" : "败北");
+
+    private string ResultReasonText(BattleEndedEvent ended) => ended.Reason switch
+    {
+        VictoryReason.Annihilation => ended.Winner is { } w && w.ToString() == _mySide
+            ? "对方英雄全部阵亡"
+            : "我方英雄全部阵亡",
+        VictoryReason.RoundExhausted => "回合耗尽判定",
+        VictoryReason.Surrender => ended.Winner is { } w2 && w2.ToString() == _mySide
+            ? "对方投降"
+            : "我方投降",
+        VictoryReason.Disconnect => ended.Winner is { } w3 && w3.ToString() == _mySide
+            ? "对方掉线"
+            : "我方掉线",
+        _ => ended.Reason.ToString(),
+    };
+
     private void ShowResultPanel(BattleEndedEvent ended)
     {
         var enemySide = _mySide == "A" ? "B" : "A";
-        string winnerText = ended.Winner is null ? "平局" : (ended.Winner.Value.ToString() == _mySide ? "胜利" : "败北");
-        string reasonText = ended.Reason switch
-        {
-            VictoryReason.Annihilation => ended.Winner is { } w && w.ToString() == _mySide
-                ? "对方英雄全部阵亡"
-                : "我方英雄全部阵亡",
-            VictoryReason.RoundExhausted => "回合耗尽判定",
-            VictoryReason.Surrender => ended.Winner is { } w2 && w2.ToString() == _mySide
-                ? "对方投降"
-                : "我方投降",
-            VictoryReason.Disconnect => ended.Winner is { } w3 && w3.ToString() == _mySide
-                ? "对方掉线"
-                : "我方掉线",
-            _ => ended.Reason.ToString(),
-        };
+        string winnerText = ResultWinnerText(ended);
+        string reasonText = ResultReasonText(ended);
+        string statsText =
+            $"第 {_roundNumber} 回合结束\n" +
+            $"我方：击杀 {_deaths[enemySide]}，阵亡 {_deaths[_mySide]}，金币 {_units[_mySide].Gold}\n" +
+            $"对方：击杀 {_deaths[_mySide]}，阵亡 {_deaths[enemySide]}，金币 {_units[enemySide].Gold}";
         GetNode<Label>("%ResultTitle").Text = winnerText;
         GetNode<Label>("%ResultTitle").AddThemeColorOverride("font_color",
             winnerText == "胜利" ? new Color(0.62f, 0.85f, 0.66f) : new Color(0.9f, 0.35f, 0.4f));
         GetNode<Label>("%ResultReason").Text = $"（{reasonText}）";
-        GetNode<Label>("%ResultStats").Text =
-            $"第 {_roundNumber} 回合结束\n" +
-            $"我方：击杀 {_deaths[enemySide]}，阵亡 {_deaths[_mySide]}，金币 {_units[_mySide].Gold}\n" +
-            $"对方：击杀 {_deaths[_mySide]}，阵亡 {_deaths[enemySide]}，金币 {_units[enemySide].Gold}";
+        GetNode<Label>("%ResultStats").Text = statsText;
+        _exportLogText = BuildExportLogText($"结果：{winnerText}（{reasonText}）\n{statsText}");
+        _resultExportHint.Visible = false;
         _resultPanel.Visible = true;
     }
 
@@ -1755,8 +1774,42 @@ public partial class Battle : Control
     /// <summary>追加日志（BBCode 着色：red/green/gold/sky 等，默认白色）。</summary>
     private void AppendLog(string text, string color = "white")
     {
+        _logLines.Add(text);
         _log.AppendText($"[color={color}]{text}[/color]\n");
         if (Net.Instance.IsBot)
             GD.Print($"[bot][{_mySide}] {text}");
+    }
+
+    /// <summary>生成可导出的完整对局日志文本（头部元信息 + 结算摘要 + 全部对局历史）。</summary>
+    private string BuildExportLogText(string resultSummary)
+    {
+        var sb = new System.Text.StringBuilder();
+        sb.AppendLine("学园激斗事件簿（Zytter）· 对局日志");
+        sb.AppendLine($"导出时间：{DateTime.Now:yyyy-MM-dd HH:mm:ss}");
+        sb.AppendLine($"服务器：{Net.Instance.ServerUrl}{(Net.Instance.IsOffline ? "（离线模式）" : "")}");
+        sb.AppendLine($"对局编号：{Net.Instance.RoomId}");
+        sb.AppendLine($"我方视角：{_mySide} 方 ｜ 回合：第 {_roundNumber} 回合");
+        if (!string.IsNullOrWhiteSpace(resultSummary))
+        {
+            foreach (string line in resultSummary.Split('\n'))
+                sb.AppendLine(line);
+        }
+        sb.AppendLine(new string('=', 48));
+        foreach (string line in _logLines)
+            sb.AppendLine(line);
+        return sb.ToString();
+    }
+
+    /// <summary>离线/本地结算面板的「导出日志」：写出 zytter-{时间}.txt 并在面板显示路径。</summary>
+    private void OnExportLogPressed()
+    {
+        string content = string.IsNullOrWhiteSpace(_exportLogText)
+            ? BuildExportLogText("结果：对局已结束")
+            : _exportLogText;
+        if (MatchLogExport.TryExport(content, out string path, out string error))
+            _resultExportHint.Text = $"日志已导出：{path}";
+        else
+            _resultExportHint.Text = $"导出失败：{error}";
+        _resultExportHint.Visible = true;
     }
 }

@@ -13,6 +13,9 @@ public partial class SettlementWindow : Window
     public string Token { get; set; } = "";
     public string MySide { get; set; } = "A";
 
+    /// <summary>战斗界面传入的完整对局日志文本（「导出日志」写入 zytter-{时间}.txt）。</summary>
+    public string ExportLogText { get; set; } = "";
+
     /// <summary>调试/截图用：直接指定房间号与视角（正常流程由 Battle 设置 RoomId/Token/MySide）。</summary>
     [Export] public string DebugRoomId { get; set; } = "";
     [Export] public string DebugMySide { get; set; } = "";
@@ -39,6 +42,7 @@ public partial class SettlementWindow : Window
         _summaryTime = GetNode<Label>("%SummaryTime");
         _status = GetNode<Label>("%Status");
         GetNode<Button>("%Back").Pressed += () => GetTree().ChangeSceneToFile("res://scenes/MainMenu.tscn");
+        GetNode<Button>("%ExportLog").Pressed += OnExportLogPressed;
         if (RoomId == Guid.Empty && Guid.TryParse(DebugRoomId, out var debugRoom))
             RoomId = debugRoom;
         if (string.IsNullOrEmpty(Token)) Token = Net.Instance.Token;
@@ -95,5 +99,17 @@ public partial class SettlementWindow : Window
         _summaryReason.Text = $"胜负原因：{MatchRecordsApi.ReasonText(record.Reason)}";
         _summaryTime.Text = $"时间：{MatchRecordsApi.FormatTime(record.CreatedAt)}";
         _status.Text = $"编号 #{record.Id}";
+    }
+
+    /// <summary>结算界面「导出日志」：写出 zytter-{时间}.txt 并在状态栏显示保存路径。</summary>
+    private void OnExportLogPressed()
+    {
+        string content = string.IsNullOrWhiteSpace(ExportLogText)
+            ? "学园激斗事件簿（Zytter）· 对局日志\n（本次对局没有可导出的详细日志）"
+            : ExportLogText;
+        if (MatchLogExport.TryExport(content, out string path, out string error))
+            _status.Text = $"日志已导出：{path}";
+        else
+            _status.Text = $"导出失败：{error}";
     }
 }

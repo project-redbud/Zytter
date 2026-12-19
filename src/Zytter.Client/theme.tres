@@ -1,5 +1,7 @@
 [gd_resource type="Theme" format=3 uid="uid://c1yrbe6c65g8e"]
 
+[ext_resource type="FontFile" uid="uid://fb8i5bfeadb8" path="res://assets/fonts/NotoSerifSC-Medium.otf" id="1_font"]
+
 [sub_resource type="StyleBoxFlat" id="button_disabled"]
 content_margin_left = 14.0
 content_margin_top = 8.0
@@ -189,6 +191,7 @@ corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
 [resource]
+default_font = ExtResource("1_font")
 default_font_size = 16
 Button/colors/font_color = Color(0.36, 0.24, 0.33, 1)
 Button/colors/font_disabled_color = Color(0.72, 0.7, 0.73, 1)
