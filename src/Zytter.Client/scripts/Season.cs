@@ -88,8 +88,16 @@ public partial class Season : Window
             var me = await meTask;
             var info = await infoTask;
 
-            _serverTag.Text = $"[{info.GetProperty("version").GetString()}] {info.GetProperty("name").GetString()}";
-            _seasonTime.Text = $"赛季时间：{info.GetProperty("seasonTime").GetString()}";
+            // 赛季排行标题固定（数据库 boardTitle，如「学园激斗事件簿」）；赛季时间 = 赛季名称 · 起止日期
+            string boardTitle = info.TryGetProperty("boardTitle", out var bt) ? bt.GetString() ?? "" : "";
+            _serverTag.Text = boardTitle.Length > 0
+                ? boardTitle
+                : $"[{info.GetProperty("version").GetString()}] {info.GetProperty("name").GetString()}";
+            string seasonTime = info.TryGetProperty("seasonTime", out var st) ? st.GetString() ?? "" : "";
+            string seasonName = info.TryGetProperty("seasonName", out var sn) ? sn.GetString() ?? "" : "";
+            _seasonTime.Text = seasonName.Length > 0
+                ? $"赛季时间：{seasonName} · {seasonTime}"
+                : $"赛季时间：{seasonTime}";
             _updatedAt.Text = $"数据统计截至于：{DateTime.Now:yyyy-MM-dd HH:mm:ss}";
 
             // 左侧排行榜：表格（Tree 六列）

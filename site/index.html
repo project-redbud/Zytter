@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>[S1] 启程赛季 · 学园激斗事件簿 · Zytter</title>
+  <meta name="description" content="学园激斗事件簿（Zytter）官方网站：1v1 回合制策略对战。查看完整玩法规则、12 名英雄图鉴与技能、27 件商店道具与装备，以及 [S1] 启程赛季天梯信息。">
+  <meta name="theme-color" content="#fff7fa">
+  <link rel="canonical" href="https://zytter.redbud.fun/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="学园激斗事件簿 · Zytter">
+  <meta property="og:title" content="[S1] 启程赛季 · 学园激斗事件簿">
+  <meta property="og:description" content="1v1 回合制策略对战：禁选、回合博弈、商店搭配与赛季天梯。">
+  <meta property="og:url" content="https://zytter.redbud.fun/">
+  <meta property="og:image" content="https://zytter.redbud.fun/assets/img/ui/main.jpg">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a class="brand" href="#top" aria-label="学园激斗事件簿 首页">
+        <img class="brand-logo" src="assets/img/ui/logo.png" width="44" height="44" alt="">
+        <span class="brand-text">
+          <strong>学园激斗事件簿</strong>
+          <small>Zytter · Project Redbud</small>
+        </span>
+      </a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="siteNav" aria-label="展开导航菜单">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="site-nav" id="siteNav" aria-label="主导航">
+        <a href="#play">玩法指南</a>
+        <a href="#heroes">英雄图鉴</a>
+        <a href="#items">商店物品</a>
+        <a href="#ranked">赛季天梯</a>
+        <a class="nav-cta" href="#start">开始游戏</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ==================== Hero ==================== -->
+    <section class="hero" aria-labelledby="heroTitle">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="container hero-grid">
+        <div class="hero-copy">
+          <p class="eyebrow">ZYTTER · 学园激斗事件簿</p>
+          <h1 id="heroTitle"><span class="title-tag">[S1]</span> 启程赛季</h1>
+          <p class="hero-lead">
+            一对一回合制策略对战。禁用与选用、行动力博弈、伤害计算、商店搭配与赛季定级——
+            在《学园激斗事件簿》里组建你的三人小队，把名字写进学园激斗事件簿。
+          </p>
+          <div class="season-strip" aria-label="当前赛季信息">
+            <div class="season-chip">
+              <span>赛季名称</span>
+              <strong>启程赛季</strong>
+            </div>
+            <div class="season-chip season-chip-wide">
+              <span>赛季持续时间</span>
+              <strong>2026年12月1日至2027年11月30日</strong>
+            </div>
+          </div>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="#heroes">查看英雄图鉴</a>
+            <a class="btn btn-ghost" href="#play">了解玩法</a>
+          </div>
+        </div>
+
+        <aside class="hero-card" aria-label="游戏内容概览">
+          <div class="hero-card-head">
+            <img src="assets/img/ui/logo.png" width="56" height="56" alt="学园激斗事件簿图标">
+            <div>
+              <p class="hero-card-kicker">赛季排行 · S1</p>
+              <h2>学园激斗事件簿</h2>
+            </div>
+          </div>
+          <dl class="count-grid">
+            <div><dt>登场英雄</dt><dd>12</dd></div>
+            <div><dt>专属技能</dt><dd>36</dd></div>
+            <div><dt>商店物品</dt><dd>27</dd></div>
+            <div><dt>状态效果</dt><dd>39</dd></div>
+          </dl>
+          <p class="hero-card-note">当前版本 2.0-remake · 数据同步自游戏核心数据</p>
+        </aside>
+      </div>
+    </section>
+
+    <!-- ==================== 玩法总览 ==================== -->
+    <section class="section" id="play">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="kicker">玩法指南</p>
+          <h2>一局游戏是怎样进行的</h2>
+          <p class="section-sub">从匹配确认到结算定级，每一回合都需要在有限的信息里做出选择。</p>
+        </header>
+
+        <ol class="flow reveal">
+          <li><span class="flow-num">01</span><strong>匹配确认</strong><p>天梯匹配成功后双方需在 15 秒内确认，双方都接受才会进入禁选。</p></li>
+          <li><span class="flow-num">02</span><strong>禁用英雄</strong><p>轮流禁用对手的擅长英雄，也可选择「跳过禁用」保留禁用位。</p></li>
+          <li><span class="flow-num">03</span><strong>选用英雄</strong><p>从剩余英雄池中各选 3 名英雄组成出战小队，并预览其属性与技能。</p></li>
+          <li><span class="flow-num">04</span><strong>排序出场</strong><p>安排三名英雄的出场顺序，前两名阵亡后由下一名顶替上场。</p></li>
+          <li><span class="flow-num">05</span><strong>回合对战</strong><p>每回合准备、选择行动、结算；阵亡的英雄将在 2 秒延迟后换人。</p></li>
+          <li><span class="flow-num">06</span><strong>结算定级</strong><p>击杀对方全部英雄即获胜，结算 Elo、Rating 与对局详细数据。</p></li>
+        </ol>
+
+        <div class="feature-grid">
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l6-6"/><path d="M13 4l7 7-3 3-7-7 3-3z"/><path d="M5 15l4 4"/><path d="M14 14l6 6"/></svg>
+            </div>
+            <h3>匹配与 BP 禁选</h3>
+            <p>双方确认后进入禁用/选用阶段：轮流禁用、选用英雄，禁用阶段支持快速跳过；右侧实时预览英雄属性、技能与立绘，确认后才锁定选择。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+            </div>
+            <h3>回合与行动</h3>
+            <p>初始回合上限 35，可购买「回合延时道具」上限 +5。每回合经历热身准备、选择行动、结算与回合结束；行动力高者先手，行动力相同时由房主先手。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+            </div>
+            <h3>伤害计算</h3>
+            <p>物理与魔法伤害分别受护甲、魔防与穿透影响；普通攻击只与攻击力和护甲相关。理解公式才能算准这一刀能不能斩杀。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h16l-1.5 11h-13L4 8z"/><path d="M8 8V6a4 4 0 018 0v2"/></svg>
+            </div>
+            <h3>学园商店</h3>
+            <p>每回合结束获得金币，击杀英雄与造成物理伤害还能额外掠夺金币。商店回合可购买消耗品与装备，每名英雄最多佩戴 2 件装备。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l2.4 5.4L20 9.4l-4 3.8 1 5.8-5-2.8-5 2.8 1-5.8-4-3.8 5.6-1L12 3z"/></svg>
+            </div>
+            <h3>成长与续航</h3>
+            <p>第 6 / 13 / 20 / 27 回合双方英雄提升生命上限并获得物理伤害减免；残血英雄每回合回复生命；满足条件可激活专属「结晶之力」。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14v4a7 7 0 01-14 0V4z"/><path d="M9 20h6"/><path d="M12 15v5"/></svg>
+            </div>
+            <h3>胜负判定</h3>
+            <p>击杀对方全部 3 名英雄即获胜。回合耗尽仍未分胜负时，依次比较存活英雄数、生命百分比、生命值，最后判定房主获胜。</p>
+          </article>
+        </div>
+
+        <div class="formula-grid reveal" aria-label="伤害公式">
+          <div class="formula-card">
+            <span class="formula-label">物理伤害</span>
+            <code>伤害 − 对方物理护甲 × (1 − 你的物理穿透)</code>
+          </div>
+          <div class="formula-card">
+            <span class="formula-label">普通攻击</span>
+            <code>攻击力 − 对方物理护甲 × (1 − 你的物理穿透)</code>
+          </div>
+          <div class="formula-card">
+            <span class="formula-label">魔法伤害</span>
+            <code>伤害 − 对方魔法防御 × (1 − 你的魔法穿透)</code>
+          </div>
+        </div>
+
+        <div class="rules-grid">
+          <article class="rule-card reveal">
+            <h3>回合流程与行动</h3>
+            <ul>
+              <li>流程：励兵秣马（准备）→ 运筹帷幄（选择行动）→ 兵戎相见（结算）→ 回合结束。</li>
+              <li>可选行动：技能 Q / W / E / R、普通攻击、使用道具、放弃。</li>
+              <li>行动力决定先后手；双方同时使用无视行动力的技能时，由匹配房间拥有者先手。</li>
+              <li>先手行动立即结算，后手在短暂延迟后结算，便于观察战况。</li>
+              <li>英雄阵亡后不会立刻离场，2 秒延迟后由下一名后备英雄替换上场。</li>
+            </ul>
+          </article>
+          <article class="rule-card reveal">
+            <h3>金币与商店</h3>
+            <ul>
+              <li>每回合结束 +1 金币；击杀对方英雄 +3 金币。</li>
+              <li>每对对方造成 15 / 30 点物理伤害，掠夺对方 1 / 2 金币。</li>
+              <li>商店回合：第 5、12、19、26、31 回合结束后；37 回合后每 5 回合一次。</li>
+              <li>前 35 回合商店开始 +2 金币，之后 +4 金币。</li>
+              <li>加时赛商店不再出售回复类道具；再次购买已拥有装备可永久「吃装备」获得其属性。</li>
+            </ul>
+          </article>
+          <article class="rule-card reveal">
+            <h3>成长、续航与结晶之力</h3>
+            <ul>
+              <li>第 6 / 13 / 20 / 27 回合开始：双方英雄依次 +4 / +4 / +5 / +5 生命上限并回复等量生命，每次额外获得 5% 物理伤害减免（最高 +20%）。</li>
+              <li>每回合结束，生命值低于 30% 的英雄回复 7% 最大生命值。</li>
+              <li>奕阳、郈与却、郑心予、苏璟静专属「结晶之力」：上场 5 回合或累计造成 20 点魔法伤害后激活，从 3 个分支中选择 1 个强化技能。</li>
+            </ul>
+          </article>
+          <article class="rule-card reveal">
+            <h3>Buff 叠加与持续</h3>
+            <ul>
+              <li>「持续 X 回合」= 包括本回合与接下来的 X−1 个回合。</li>
+              <li>未注明持续时间的 Buff 仅在本回合内有效。</li>
+              <li>未注明承受者的 Buff，默认作用于技能使用者自身。</li>
+              <li>装备属性永久生效（除非死亡时退回道具盒）；部分唯一被动同名不叠加。</li>
+            </ul>
+          </article>
+        </div>
+
+        <div class="info-panels">
+          <article class="panel reveal">
+            <h3>控制效果速查</h3>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead><tr><th>效果</th><th>说明</th></tr></thead>
+                <tbody>
+                  <tr><td><span class="tag tag-pink">攻击不能</span></td><td>行动阶段无法使用普通攻击</td></tr>
+                  <tr><td><span class="tag tag-pink">施法不能</span></td><td>行动阶段无法使用技能</td></tr>
+                  <tr><td><span class="tag tag-pink">战斗不能</span></td><td>行动阶段无法使用普攻和技能</td></tr>
+                  <tr><td><span class="tag tag-violet">行动受限</span></td><td>允许在行动阶段前使用复苏类道具；不使用则行动阶段被跳过</td></tr>
+                  <tr><td><span class="tag tag-violet">完全行动不能</span></td><td>行动阶段被跳过</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </article>
+
+          <details class="panel buff-panel reveal" id="buffPanel">
+            <summary>
+              <span>
+                <strong>状态效果速查</strong>
+                <small>39 条 Buff / 减益 / 印记效果说明，点击展开</small>
+              </span>
+              <span class="summary-arrow" aria-hidden="true">+</span>
+            </summary>
+            <div class="buff-grid" id="buffGrid"></div>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 英雄图鉴 ==================== -->
+    <section class="section section-alt" id="heroes">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="kicker">角色信息</p>
+          <h2>登场英雄图鉴</h2>
+          <p class="section-sub">12 名英雄、36 个专属技能。点击任意英雄查看完整属性与技能详情。</p>
+        </header>
+
+        <div class="hero-toolbar reveal">
+          <div class="filter-chips" role="group" aria-label="英雄筛选">
+            <button class="chip is-active" type="button" data-filter="all">全部 12</button>
+            <button class="chip" type="button" data-filter="crystal">结晶之力</button>
+            <button class="chip" type="button" data-filter="fast">行动力 ≥ 6</button>
+            <button class="chip" type="button" data-filter="tank">生命 ≥ 33</button>
+            <button class="chip" type="button" data-filter="caster">魔法 ≥ 15</button>
+          </div>
+          <label class="search-box">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+            <input id="heroSearch" type="search" placeholder="搜索英雄或技能名" autocomplete="off" aria-label="搜索英雄或技能">
+          </label>
+        </div>
+
+        <div class="hero-card-grid" id="heroGrid"></div>
+        <p class="empty-hint" id="heroEmpty" hidden>没有符合条件的英雄，试试其他关键词或筛选。</p>
+        <noscript><p class="empty-hint">请启用 JavaScript 以查看英雄图鉴与物品列表。</p></noscript>
+      </div>
+    </section>
+
+    <!-- ==================== 商店物品 ==================== -->
+    <section class="section" id="items">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="kicker">商店物品</p>
+          <h2>27 件道具与装备</h2>
+          <p class="section-sub">消耗品即买即用，装备佩戴上限 2 件；死亡时装备会退回道具盒，可在自己的回合内重新穿戴或脱下。</p>
+        </header>
+
+        <div class="item-tabs reveal" role="tablist" aria-label="物品分类">
+          <button class="tab-btn is-active" type="button" role="tab" aria-selected="true" data-tab="consumable">消耗品 <span>12</span></button>
+          <button class="tab-btn" type="button" role="tab" aria-selected="false" data-tab="equipment">装备 <span>15</span></button>
+        </div>
+        <div class="item-grid" id="itemGrid"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 赛季天梯 ==================== -->
+    <section class="section section-alt" id="ranked">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="kicker">赛季排行</p>
+          <h2>学园激斗事件簿</h2>
+          <p class="section-sub">每一个赛季都会记录属于它的「学园激斗事件簿」——天梯 TOP 10、候补委员与你的定级之路。</p>
+        </header>
+
+        <div class="ranked-layout">
+          <article class="season-poster reveal">
+            <p class="poster-kicker">CURRENT SEASON</p>
+            <p class="poster-code">S1</p>
+            <h3>启程赛季</h3>
+            <p class="poster-time">赛季持续时间</p>
+            <p class="poster-range">2026年12月1日至2027年11月30日</p>
+            <p class="poster-note">赛季名称与起止日期由服务器数据库配置，展示于游戏内赛季界面与官方网站。</p>
+          </article>
+
+          <div class="ranked-cards">
+            <article class="card reveal">
+              <h3>五局定级，找到你的段位</h3>
+              <p>新账号需要通过 5 场定级赛确定初始段位。定级期间在首页与排行榜不显示 Elo 数值，统一显示「定级赛 / 未定级」；完成定级后按 Elo 对应段位：</p>
+              <div class="table-wrap">
+                <table class="data-table rank-table">
+                  <thead><tr><th>段位</th><th>S</th><th>A+</th><th>A</th><th>B</th><th>C</th><th>D</th><th>E</th></tr></thead>
+                  <tbody>
+                    <tr><td>Elo 要求</td><td>≥2600</td><td>≥2200</td><td>1800</td><td>1400</td><td>1000</td><td>600</td><td>&lt;600</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="card-footnote">定级赛期间段位显示为「未定级」，Elo 初始为 1200。</p>
+            </article>
+
+            <div class="two-col">
+              <article class="card reveal">
+                <h3>Elo 与 Rating</h3>
+                <p>每场对局根据双方 Elo、造成伤害与承伤计算 Rating 与 Elo 加减；定级赛阶段采用独立计分规则。结算窗口会完整展示：</p>
+                <ul class="check-list">
+                  <li>Elo 变化与最新积分、段位</li>
+                  <li>Rating、击杀 / 阵亡、ADR（场均伤害）</li>
+                  <li>双方 Pick / Ban 记录与对局时长</li>
+                  <li>历史战绩可在「赛季 → 历史战绩」中回看</li>
+                </ul>
+              </article>
+              <article class="card reveal">
+                <h3>天梯排行</h3>
+                <p>赛季排行榜展示 TOP 10 与候补委员（第 11 名）。未完成定级的玩家排在最后且不公开 Elo 数值。</p>
+                <ul class="check-list">
+                  <li>排行字段：排名、玩家、Elo、段位、场次、胜率</li>
+                  <li>赛季时间内可随时查看最新排行与个人赛季数据</li>
+                  <li>赛季时间：<strong>2026年12月1日至2027年11月30日</strong></li>
+                </ul>
+              </article>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 开始游戏 ==================== -->
+    <section class="section" id="start">
+      <div class="container">
+        <div class="start-card reveal">
+          <div class="start-art" aria-hidden="true">
+            <img src="assets/img/ui/welcome.jpg" alt="" loading="lazy">
+          </div>
+          <div class="start-copy">
+            <p class="kicker">开始游戏</p>
+            <h2>在 [S1] 启程赛季留下名字</h2>
+            <ol class="start-steps">
+              <li><strong>准备通行证</strong><span>使用 Godot 4.8 客户端注册 / 登录学园通行证（Zytter ID）。</span></li>
+              <li><strong>选择您的服务器</strong><span>输入服务器地址，接入权威服务器进行匹配或进入离线单人练习。</span></li>
+              <li><strong>开始匹配或练习</strong><span>天梯匹配成功后进入 BP 禁选；也可随时与电脑 AI 进行一场不计入天梯的人机练习。</span></li>
+            </ol>
+            <div class="start-actions">
+              <a class="btn btn-primary" href="#ranked">查看赛季天梯</a>
+              <a class="btn btn-ghost" href="https://zytter.redbud.fun">访问官方网站</a>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/img/ui/logo.png" width="40" height="40" alt="">
+        <div>
+          <strong>学园激斗事件簿 · Zytter</strong>
+          <p>© 2014-至今 Project Redbud. 使用 AGPL v3 许可证发布。</p>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="#play">玩法指南</a>
+        <a href="#heroes">英雄图鉴</a>
+        <a href="#items">商店物品</a>
+        <a href="#ranked">赛季天梯</a>
+      </nav>
+      <p class="footer-site">官方网站：<a href="https://zytter.redbud.fun">https://zytter.redbud.fun</a></p>
+    </div>
+  </footer>
+
+  <dialog class="hero-dialog" id="heroDialog" aria-labelledby="dialogTitle">
+    <div class="dialog-inner">
+      <button class="dialog-close" id="dialogClose" type="button" aria-label="关闭英雄详情">×</button>
+      <div id="dialogContent"></div>
+    </div>
+  </dialog>
+
+  <script src="assets/js/data.js"></script>
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

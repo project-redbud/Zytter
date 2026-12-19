@@ -79,3 +79,29 @@ public sealed class MatchRecord
     public string ServerName { get; set; } = "";
     public string HostIp { get; set; } = "";
 }
+
+/// <summary>
+/// 站点展示配置（单行表 Id=1）。首页大标题 / 赛季排行标题 / 赛季名称 / 赛季起止日期
+/// 均可在数据库中直接修改，/info 每次请求实时读取，无需重启或重新发版。
+/// </summary>
+public sealed class SiteConfig
+{
+    public const int SingletonId = 1;
+
+    public int Id { get; set; } = SingletonId;
+
+    /// <summary>首页（主界面）大标题，例如 "[S1] 启程赛季"。</summary>
+    public string HomeTitle { get; set; } = "[S1] 启程赛季";
+
+    /// <summary>赛季排名（赛季数据窗）标题，例如 "学园激斗事件簿"。</summary>
+    public string BoardTitle { get; set; } = "学园激斗事件簿";
+
+    /// <summary>赛季名称，例如 "启程赛季"。</summary>
+    public string SeasonName { get; set; } = "启程赛季";
+
+    /// <summary>赛季开始日期（UTC 日期，展示为 YYYY年M月D日）。</summary>
+    public DateOnly SeasonStart { get; set; } = new(2026, 12, 1);
+
+    /// <summary>赛季结束日期（UTC 日期，展示为 YYYY年M月D日）。</summary>
+    public DateOnly SeasonEnd { get; set; } = new(2027, 11, 30);
+}

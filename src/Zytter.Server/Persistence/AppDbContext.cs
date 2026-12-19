@@ -16,6 +16,7 @@ public class AppDbContext : DbContext
     public DbSet<Account> Accounts => Set<Account>();
     public DbSet<HeroOwnership> HeroOwnerships => Set<HeroOwnership>();
     public DbSet<MatchRecord> MatchRecords => Set<MatchRecord>();
+    public DbSet<SiteConfig> SiteConfigs => Set<SiteConfig>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -41,6 +42,15 @@ public class AppDbContext : DbContext
             e.HasIndex(x => x.RoomId);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.WinnerAccountId).OnDelete(DeleteBehavior.SetNull);
             e.HasOne<Account>().WithMany().HasForeignKey(x => x.LoserAccountId).OnDelete(DeleteBehavior.SetNull);
+        });
+
+        modelBuilder.Entity<SiteConfig>(e =>
+        {
+            e.HasKey(x => x.Id);
+            e.Property(x => x.Id).ValueGeneratedNever();
+            e.Property(x => x.HomeTitle).HasMaxLength(64).IsRequired();
+            e.Property(x => x.BoardTitle).HasMaxLength(64).IsRequired();
+            e.Property(x => x.SeasonName).HasMaxLength(32).IsRequired();
         });
     }
 }

@@ -41,9 +41,9 @@ public partial class Login : Control
         _enterGame.Pressed += OnLoginPressed;
         _registerLink.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/Register.tscn");
         _offlineLink.Pressed += OnOfflinePressed;
-        _blogLink.Pressed += () => OS.ShellOpen("https://www.wrss.org/zytter");
+        _blogLink.Pressed += () => OS.ShellOpen("https://zytter.redbud.fun");
         _quitLink.Pressed += () => GetTree().Quit();
-        _copyrightLink.Pressed += () => OS.ShellOpen("https://hzxl.wiki/zytter");
+        _copyrightLink.Pressed += () => OS.ShellOpen("https://zytter.redbud.fun");
 
         _serverUrl.Text = Net.Instance.ServerUrl;
         _username.Text = Net.Instance.Username;

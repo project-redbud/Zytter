@@ -229,6 +229,37 @@ namespace Zytter.Server.Migrations
                     b.ToTable("MatchRecords");
                 });
 
+            modelBuilder.Entity("Zytter.Server.Persistence.SiteConfig", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("BoardTitle")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("HomeTitle")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("SeasonEnd")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("SeasonName")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateOnly>("SeasonStart")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("SiteConfigs");
+                });
+
             modelBuilder.Entity("Zytter.Server.Persistence.HeroOwnership", b =>
                 {
                     b.HasOne("Zytter.Server.Persistence.Account", null)

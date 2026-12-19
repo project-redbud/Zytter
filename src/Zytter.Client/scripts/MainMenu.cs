@@ -209,7 +209,11 @@ public partial class MainMenu : Control
             try
             {
                 var info = JsonSerializer.Deserialize<JsonElement>(await http.GetStringAsync("/info"));
-                _serverStatus.Text = $"[{info.GetProperty("version").GetString()}] {info.GetProperty("name").GetString()}";
+                // 首页大标题：优先取数据库配置的 homeTitle（如 "[S1] 启程赛季"），旧服务器回退 [版本] 服务器名
+                string homeTitle = info.TryGetProperty("homeTitle", out var ht) ? ht.GetString() ?? "" : "";
+                _serverStatus.Text = homeTitle.Length > 0
+                    ? homeTitle
+                    : $"[{info.GetProperty("version").GetString()}] {info.GetProperty("name").GetString()}";
             }
             catch
             {

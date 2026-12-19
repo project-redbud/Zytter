@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://zytter.redbud.fun/sitemap.xml

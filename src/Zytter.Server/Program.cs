@@ -52,24 +52,49 @@ builder.Services.AddHealthChecks();
 
 var app = builder.Build();
 
-// 启动时迁移数据库（自托管场景零手工步骤）
+// 启动时迁移数据库（自托管场景零手工步骤），并确保站点配置单行记录存在
 await using (var scope = app.Services.CreateAsyncScope())
 {
     var factory = scope.ServiceProvider.GetRequiredService<IDbContextFactory<AppDbContext>>();
     await using var db = await factory.CreateDbContextAsync();
     await db.Database.MigrateAsync();
+    if (!await db.SiteConfigs.AnyAsync(c => c.Id == SiteConfig.SingletonId))
+    {
+        var site = new SiteConfig();
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["Site:HomeTitle"])) site.HomeTitle = builder.Configuration["Site:HomeTitle"]!;
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["Site:BoardTitle"])) site.BoardTitle = builder.Configuration["Site:BoardTitle"]!;
+        if (!string.IsNullOrWhiteSpace(builder.Configuration["Site:SeasonName"])) site.SeasonName = builder.Configuration["Site:SeasonName"]!;
+        if (DateOnly.TryParse(builder.Configuration["Site:SeasonStart"], out var start)) site.SeasonStart = start;
+        if (DateOnly.TryParse(builder.Configuration["Site:SeasonEnd"], out var end)) site.SeasonEnd = end;
+        db.SiteConfigs.Add(site);
+        await db.SaveChangesAsync();
+    }
 }
 
 app.MapHealthChecks("/health");
 app.MapRecordEndpoints();
 
-// 服务器信息（主界面 "[版本] 服务器名" 状态栏，复刻原版 Config.dig；赛季时间供赛季界面展示）
-app.MapGet("/info", (IConfiguration config) => Results.Ok(new
+// 服务器与站点信息：首页大标题 / 赛季排行标题 / 赛季名称与起止日期均从数据库 SiteConfigs 实时读取（单行 Id=1）
+app.MapGet("/info", async (IDbContextFactory<AppDbContext> factory) =>
 {
-    Name = "红芽计划 · 学园激斗事件簿",
-    Version = "2.0-remake",
-    SeasonTime = config["Season:Time"] ?? "当前赛季进行中",
-}));
+    await using var db = await factory.CreateDbContextAsync();
+    var site = await db.SiteConfigs.AsNoTracking().FirstOrDefaultAsync(c => c.Id == SiteConfig.SingletonId)
+               ?? new SiteConfig();
+    return Results.Ok(new
+    {
+        Name = "红芽计划 · 学园激斗事件簿",
+        Version = "2.0-remake",
+        HomeTitle = site.HomeTitle,
+        BoardTitle = site.BoardTitle,
+        SeasonName = site.SeasonName,
+        SeasonStart = site.SeasonStart.ToString("yyyy-MM-dd"),
+        SeasonEnd = site.SeasonEnd.ToString("yyyy-MM-dd"),
+        SeasonTime = $"{FormatSeasonDate(site.SeasonStart)}至{FormatSeasonDate(site.SeasonEnd)}",
+    });
+});
+
+// 赛季日期中文展示：2026-12-01 -> 2026年12月1日
+static string FormatSeasonDate(DateOnly d) => $"{d.Year}年{d.Month}月{d.Day}日";
 
 app.MapHub<LobbyHub>("/hubs/lobby");
 app.MapHub<BattleHub>("/hubs/battle");
