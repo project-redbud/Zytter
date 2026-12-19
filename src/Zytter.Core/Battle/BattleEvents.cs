@@ -11,6 +11,7 @@ namespace Zytter.Core.Battle;
 /// </summary>
 [JsonPolymorphic(TypeDiscriminatorPropertyName = "$type")]
 [JsonDerivedType(typeof(BattleStartedEvent), "battle_started")]
+[JsonDerivedType(typeof(RoundLimitChangedEvent), "round_limit_changed")]
 [JsonDerivedType(typeof(PhaseChangedEvent), "phase_changed")]
 [JsonDerivedType(typeof(RoundStartedEvent), "round_started")]
 [JsonDerivedType(typeof(ShopOpenedEvent), "shop_opened")]
@@ -45,6 +46,9 @@ namespace Zytter.Core.Battle;
 public abstract record BattleEvent(long Seq);
 
 public sealed record BattleStartedEvent(long Seq, int RoundLimit) : BattleEvent(Seq);
+
+/// <summary>回合上限变化（回合延时道具）：只同步新上限，不代表对局重新开始。</summary>
+public sealed record RoundLimitChangedEvent(long Seq, int RoundLimit) : BattleEvent(Seq);
 
 public sealed record PhaseChangedEvent(long Seq, BattlePhase Phase, int RemainingSeconds) : BattleEvent(Seq);
 

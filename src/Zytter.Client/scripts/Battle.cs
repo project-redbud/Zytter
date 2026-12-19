@@ -550,6 +550,10 @@ public partial class Battle : Control
                     Net.Instance.PlaySfx("startmatch");
                 }
                 break;
+            case RoundLimitChangedEvent limit:
+                _roundLabel.Text = $"第 {_roundNumber} / {limit.RoundLimit} 回合";
+                AppendLog($"回合上限延长至 {limit.RoundLimit}。", "gold");
+                break;
             case RoundStartedEvent round:
                 _roundNumber = round.Round;
                 _surrender.Disabled = round.Round < SurrenderRule.SurrenderMinRound;

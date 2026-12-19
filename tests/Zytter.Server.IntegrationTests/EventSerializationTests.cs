@@ -18,6 +18,7 @@ public class EventSerializationTests
         BattleEvent[] samples =
         {
             new BattleStartedEvent(1, 35),
+            new RoundLimitChangedEvent(2, 40),
             new PhaseChangedEvent(2, BattlePhase.Action, 30),
             new RoundStartedEvent(3, 1, 35),
             new DamageDealtEvent(4, BattleSide.A, 1, 5, DamageType.Physical),

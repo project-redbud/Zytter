@@ -124,8 +124,13 @@ public class BattleSessionFlowTests
         Assert.Equal(BattlePhase.Shop, session.Phase);
 
         int before = session.RoundLimit;
+        var emitted = new List<BattleEvent>();
+        session.EventEmitted += emitted.Add;
         session.Execute(new ShopPurchaseCommand(BattleSide.A, 1));
         Assert.Equal(before + 5, session.RoundLimit);
+        // 只发上限变化事件，不得重复发 BattleStartedEvent（否则客户端会重播战斗 BGM）
+        Assert.DoesNotContain(emitted, e => e is BattleStartedEvent);
+        Assert.Contains(emitted, e => e is RoundLimitChangedEvent { RoundLimit: 40 });
 
         // 限购 1 次
         Assert.Throws<RuleViolationException>(() => session.Execute(new ShopPurchaseCommand(BattleSide.A, 1)));

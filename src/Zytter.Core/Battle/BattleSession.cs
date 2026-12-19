@@ -1260,7 +1260,8 @@ public sealed class BattleSession
                 player.Wallet.Spend(def.Gold);
                 player.RoundExtendPurchased = true;
                 RoundLimit += Config.RoundExtendAmount;
-                Emit(new BattleStartedEvent(NextSeq(), RoundLimit));
+                // 只发上限变化事件：重复发 BattleStartedEvent 会让客户端误判为新对局重播战歌
+                Emit(new RoundLimitChangedEvent(NextSeq(), RoundLimit));
                 break;
 
             case 2: // 回复药：即时 +2 生命，限购 3
