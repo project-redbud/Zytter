@@ -28,3 +28,6 @@ docs_internal/
 
 # Android 导出产物
 src/Zytter.Client/build/
+
+# 发布产物
+publish/
