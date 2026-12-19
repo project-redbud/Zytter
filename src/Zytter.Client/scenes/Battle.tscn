@@ -287,6 +287,11 @@ autowrap_mode = 2
 theme_override_colors/font_color = Color(0.5, 0.42, 0.52, 1)
 theme_override_font_sizes/font_size = 13
 
+[node name="EnemyEquip" type="HBoxContainer" parent="Root/Center/EnemyPanel/EnemyBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
 [node name="EnemyBuffs" type="HBoxContainer" parent="Root/Center/EnemyPanel/EnemyBox"]
 unique_name_in_owner = true
 layout_mode = 2

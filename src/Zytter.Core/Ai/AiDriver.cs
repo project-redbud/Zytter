@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using System.Runtime.CompilerServices;
 using Zytter.Core.Battle;
 using Zytter.Core.Common;
 using Zytter.Core.Data;
@@ -19,23 +20,75 @@ public sealed class AiDriver
     /// <summary>房间 → 已购物的 NextRound（每个商店回合只购物一次）。</summary>
     private readonly ConcurrentDictionary<Guid, int> _shoppedRound = new();
 
+    /// <summary>每个禁选会话本局 AI 选定的体系策略（会话结束自动回收）。</summary>
+    private sealed class DraftPlanState
+    {
+        public AiDraftPlan? Plan;
+        public int PivotCount;
+        public string LastDecision = "";
+    }
+
+    private readonly ConditionalWeakTable<DraftSession, DraftPlanState> _draftPlans = new();
+
     // ==================== 禁选 ====================
 
-    /// <summary>驱动 AI 完成一次禁选决策（轮到 AI 时禁用/选用，排序阶段提交出场顺序）。</summary>
+    /// <summary>当前禁选会话 AI 采用的体系策略（供日志/调试/测试读取）。</summary>
+    public AiDraftPlan? GetDraftPlan(DraftSession draft) =>
+        _draftPlans.TryGetValue(draft, out var state) ? state.Plan : null;
+
+    /// <summary>该会话策略是否发生过动态切换（0 次表示沿用开局体系）。</summary>
+    public int GetDraftPivotCount(DraftSession draft) =>
+        _draftPlans.TryGetValue(draft, out var state) ? state.PivotCount : 0;
+
+    /// <summary>
+    /// 驱动 AI 完成一次禁选决策：按「本局体系（主普攻/主技能 × 主物理/主魔法）→ 动态 BP」选择
+    /// 禁用威胁与选用英雄；体系核心被抢/被 Ban 或敌方明显克制时自动切换体系。
+    /// </summary>
     public void TickDraft(DraftSession draft, string aiSide)
     {
-        if (draft.IsCompleted) return;
+        if (draft.IsCompleted)
+        {
+            _draftPlans.Remove(draft);
+            return;
+        }
 
         if (draft.Phase == DraftPhase.Acting && draft.CurrentActingSide == aiSide)
         {
             string kind = draft.CurrentActingKind;
             var available = draft.AvailableHeroes;
+            var ownPicks = aiSide == "A" ? draft.PicksA : draft.PicksB;
+            var enemyPicks = aiSide == "A" ? draft.PicksB : draft.PicksA;
+
+            var state = _draftPlans.GetValue(draft, static _ => new DraftPlanState());
+            if (state.Plan is null)
+            {
+                state.Plan = AiDraftStrategy.ChoosePlan(_catalog, available, ownPicks, enemyPicks, Random.Shared);
+            }
+            else
+            {
+                var adapted = AiDraftStrategy.AdaptPlan(_catalog, state.Plan, available, ownPicks, enemyPicks);
+                if (adapted != state.Plan)
+                {
+                    state.Plan = adapted;
+                    state.PivotCount++;
+                }
+            }
+            var plan = state.Plan;
+
             try
             {
                 if (kind == "ban")
-                    draft.Ban(aiSide, AiBrain.ChooseBan(_catalog, available));
+                {
+                    int banId = AiDraftStrategy.ChooseBan(_catalog, plan, available, ownPicks, enemyPicks, Random.Shared);
+                    state.LastDecision = $"{plan.DisplayName} Ban {banId}";
+                    draft.Ban(aiSide, banId);
+                }
                 else
-                    draft.Pick(aiSide, AiBrain.ChoosePick(_catalog, available));
+                {
+                    int pickId = AiDraftStrategy.ChoosePick(_catalog, plan, available, ownPicks, enemyPicks, Random.Shared);
+                    state.LastDecision = $"{plan.DisplayName} Pick {pickId}";
+                    draft.Pick(aiSide, pickId);
+                }
             }
             catch (RuleViolationException)
             {

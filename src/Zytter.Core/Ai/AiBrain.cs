@@ -5,31 +5,14 @@ using Zytter.Core.Heroes;
 namespace Zytter.Core.Ai;
 
 /// <summary>
-/// 单人练习模式的服务器侧 AI 决策（纯函数式启发策略，无状态）。
+/// 单人练习模式的服务器侧 AI 对局内决策（战斗行动/商店/装备/复苏）。
+/// 禁选（B/P）体系策略见 <see cref="AiDraftStrategy"/>。纯函数式启发策略，无状态；
 /// 决策只读会话并返回「意图」，实际执行由 AiDriver 提交为权威命令，
 /// 引擎校验失败时按候选优先级回退（保证永不因非法操作卡死）。
 /// </summary>
 public static class AiBrain
 {
-    // ==================== 禁选（B/P） ====================
-
-    /// <summary>选择要禁用的英雄：从当前可选池中随机禁用（不再固定禁杨圣诺/维多利娜等英雄）。</summary>
-    public static int ChooseBan(GameDataCatalog catalog, IReadOnlyList<int> available)
-    {
-        if (available.Count == 0) return 0;
-        return available[System.Random.Shared.Next(available.Count)];
-    }
-
-    /// <summary>选择要选用的英雄：选取综合战力最高的候选。</summary>
-    public static int ChoosePick(GameDataCatalog catalog, IReadOnlyList<int> available)
-    {
-        if (available.Count == 0) return 0;
-        return available.OrderByDescending(id => HeroPower(catalog.GetHero(id))).First();
-    }
-
-    /// <summary>英雄综合战力打分（生命/攻击权重最高，兼顾护甲魔抗行动力回蓝）。</summary>
-    private static int HeroPower(HeroDefinition h) =>
-        h.Hp * 2 + h.Atk * 3 + h.Def * 2 + h.Adf * 2 + h.Move * 2 + h.Remp;
+    // 禁选（B/P）策略已迁移到 AiDraftStrategy（主普攻/主技能 × 主物理/主魔法 + 动态 BP）。
 
     // ==================== 战斗行动 ====================
 

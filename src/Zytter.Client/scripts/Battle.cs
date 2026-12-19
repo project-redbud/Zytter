@@ -140,12 +140,21 @@ public partial class Battle : Control
     private bool _buffIconsBuilt;
 
     // ===== 装备图标栏 / 属性面板数值滚动 =====
+    private sealed class PanelRoll
+    {
+        public double Hp, MaxHp, Mp, MaxMp, Atk, Def, Adf, Move, Gold;
+        public double THp, TMaxHp, TMp, TMaxMp, TAtk, TDef, TAdf, TMove, TGold;
+    }
+
     private HBoxContainer _selfEquip = null!;
+    private HBoxContainer _enemyEquip = null!;
     private bool _equipIconsBuilt;
     private string _equipSig = "";
+    private bool _enemyEquipBuilt;
+    private string _enemyEquipSig = "";
     private bool _rollInit;
-    private double _rHp, _rMaxHp, _rMp, _rMaxMp, _rAtk, _rDef, _rAdf, _rMove, _rGold;
-    private double _tHp, _tMaxHp, _tMp, _tMaxMp, _tAtk, _tDef, _tAdf, _tMove, _tGold;
+    private readonly PanelRoll _selfRoll = new();
+    private readonly PanelRoll _enemyRoll = new();
 
     public override void _Ready()
     {
@@ -170,6 +179,7 @@ public partial class Battle : Control
         _selfBuffs = GetNode<HBoxContainer>("%SelfBuffs");
         _enemyBuffs = GetNode<HBoxContainer>("%EnemyBuffs");
         _selfEquip = GetNode<HBoxContainer>("%SelfEquip");
+        _enemyEquip = GetNode<HBoxContainer>("%EnemyEquip");
         _q = GetNode<Button>("%Q");
         _w = GetNode<Button>("%W");
         _e = GetNode<Button>("%E");
@@ -1089,21 +1099,19 @@ public partial class Battle : Control
         foreach (var (itemId, count) in _box.OrderBy(kv => kv.Key))
         {
             var def = _catalog.GetItem(itemId);
-            bool consumable = def.Kind == ItemKind.Consumable;
+            string action = def.Kind == ItemKind.Consumable ? "使用" : "穿戴";
             var button = new Button
             {
-                Text = consumable ? $"[使用] {def.Name} ×{count}" : "",
-                CustomMinimumSize = consumable ? new Vector2(0, 40) : new Vector2(64, 52),
+                Text = $"[{action}] {def.Name} ×{count}",
+                CustomMinimumSize = new Vector2(0, 40),
                 Alignment = HorizontalAlignment.Left,
-                TooltipText = consumable
-                    ? UiHelpers.ItemTooltip(def, count)
-                    : UiHelpers.Wrap($"{def.Name}（点击穿戴）\n{def.Describe}"),
+                TooltipText = UiHelpers.ItemTooltip(def, count),
             };
             string iconPath = Net.ItemIcon(itemId);
             if (!string.IsNullOrEmpty(iconPath) && ResourceLoader.Exists(iconPath))
             {
                 button.Icon = GD.Load<Texture2D>(iconPath);
-                if (!consumable) button.AddThemeConstantOverride("icon_max_width", 42);
+                button.AddThemeConstantOverride("icon_max_width", 34);
             }
             button.Pressed += () => _ = UseBoxItemAsync(itemId);
             _items.AddChild(button);
@@ -1117,15 +1125,16 @@ public partial class Battle : Control
                 var def = _catalog.GetItem(id);
                 var button = new Button
                 {
-                    Text = "",
-                    CustomMinimumSize = new Vector2(64, 48),
-                    TooltipText = UiHelpers.Wrap($"已穿戴 · {slot} 槽\n{def.Name}（点击脱下）\n{def.Describe}"),
+                    Text = $"[脱下{slot}槽] {def.Name}",
+                    CustomMinimumSize = new Vector2(0, 36),
+                    Alignment = HorizontalAlignment.Left,
+                    TooltipText = UiHelpers.Wrap($"已穿戴 · {slot} 槽：{def.Name}（点击脱下）\n{def.Describe}"),
                 };
                 string iconPath = Net.ItemIcon(id);
                 if (!string.IsNullOrEmpty(iconPath) && ResourceLoader.Exists(iconPath))
                 {
                     button.Icon = GD.Load<Texture2D>(iconPath);
-                    button.AddThemeConstantOverride("icon_max_width", 42);
+                    button.AddThemeConstantOverride("icon_max_width", 30);
                 }
                 string slotName = slot;
                 button.Pressed += () => _ = SendCommand("Equip", slotName, 0);
@@ -1465,7 +1474,8 @@ public partial class Battle : Control
     private void UpdateAllLabels()
     {
         var mine = _units[_mySide];
-        var enemy = _units[_mySide == "A" ? "B" : "A"];
+        string enemySide = _mySide == "A" ? "B" : "A";
+        var enemy = _units[enemySide];
 
         _selfName.Text = $"我方：{mine.Name}";
         _selfHp.MaxValue = Math.Max(1, mine.MaxHp);
@@ -1473,22 +1483,18 @@ public partial class Battle : Control
         _selfMp.MaxValue = Math.Max(1, mine.MaxMp);
         _selfMp.Value = mine.Mp;
         _selfPortrait.TooltipText = DynamicHeroTooltip(_mySide);
-        _enemyPortrait.TooltipText = DynamicHeroTooltip(_mySide == "A" ? "B" : "A");
-        SyncRollTargets(mine);
-        UpdateSelfEquipIcons();
+        _enemyPortrait.TooltipText = DynamicHeroTooltip(enemySide);
 
         _enemyName.Text = $"对方：{enemy.Name}";
         _enemyHp.MaxValue = Math.Max(1, enemy.MaxHp);
         _enemyHp.Value = enemy.Hp;
-        _enemyHpText.Text = $"{enemy.Hp} / {enemy.MaxHp}";
         _enemyMp.MaxValue = Math.Max(1, enemy.MaxMp);
         _enemyMp.Value = enemy.Mp;
-        _enemyMpText.Text = $"{enemy.Mp} / {enemy.MaxMp}";
 
-        var enemyStatus = new List<string> { $"金币 {enemy.Gold}" };
-        if (enemy.Status != CombatStatus.None)
-            enemyStatus.Add($"状态：{StatusText(enemy.Status)}");
-        _enemyStatus.Text = string.Join(" ｜ ", enemyStatus);
+        // 双方使用同一套数据面板（属性/金币数值滚动 + 装备图标栏）
+        SyncRollTargets(mine, enemy);
+        UpdateEquipIcons(_selfEquip, _mySide, true);
+        UpdateEquipIcons(_enemyEquip, enemySide, false);
 
         if (_buffVersion > 0 || !_buffIconsBuilt)
         {
@@ -1503,40 +1509,66 @@ public partial class Battle : Control
 
     // ==================== 属性面板数值滚动 / 装备图标 ====================
 
-    private void SyncRollTargets(Unit mine)
+    private void SyncRollTargets(Unit mine, Unit enemy)
     {
-        _tHp = mine.Hp;
-        _tMaxHp = mine.MaxHp;
-        _tMp = mine.Mp;
-        _tMaxMp = mine.MaxMp;
-        _tAtk = mine.Attack;
-        _tDef = mine.Defense;
-        _tAdf = mine.MagicDefense;
-        _tMove = mine.ActionPower;
-        _tGold = mine.Gold;
+        SetRollTargets(_selfRoll, mine);
+        SetRollTargets(_enemyRoll, enemy);
         if (!_rollInit)
         {
-            _rHp = _tHp; _rMaxHp = _tMaxHp; _rMp = _tMp; _rMaxMp = _tMaxMp;
-            _rAtk = _tAtk; _rDef = _tDef; _rAdf = _tAdf; _rMove = _tMove; _rGold = _tGold;
+            SnapRoll(_selfRoll);
+            SnapRoll(_enemyRoll);
             _rollInit = true;
         }
         RefreshRolledLabels();
     }
 
+    private static void SetRollTargets(PanelRoll r, Unit u)
+    {
+        r.THp = u.Hp;
+        r.TMaxHp = u.MaxHp;
+        r.TMp = u.Mp;
+        r.TMaxMp = u.MaxMp;
+        r.TAtk = u.Attack;
+        r.TDef = u.Defense;
+        r.TAdf = u.MagicDefense;
+        r.TMove = u.ActionPower;
+        r.TGold = u.Gold;
+    }
+
+    private static void SnapRoll(PanelRoll r)
+    {
+        r.Hp = r.THp;
+        r.MaxHp = r.TMaxHp;
+        r.Mp = r.TMp;
+        r.MaxMp = r.TMaxMp;
+        r.Atk = r.TAtk;
+        r.Def = r.TDef;
+        r.Adf = r.TAdf;
+        r.Move = r.TMove;
+        r.Gold = r.TGold;
+    }
+
     private void UpdateRollingDisplay(double delta)
     {
         if (!_rollInit) return;
-        bool changed = false;
-        changed |= MoveRoll(ref _rHp, _tHp, delta);
-        changed |= MoveRoll(ref _rMaxHp, _tMaxHp, delta);
-        changed |= MoveRoll(ref _rMp, _tMp, delta);
-        changed |= MoveRoll(ref _rMaxMp, _tMaxMp, delta);
-        changed |= MoveRoll(ref _rAtk, _tAtk, delta);
-        changed |= MoveRoll(ref _rDef, _tDef, delta);
-        changed |= MoveRoll(ref _rAdf, _tAdf, delta);
-        changed |= MoveRoll(ref _rMove, _tMove, delta);
-        changed |= MoveRoll(ref _rGold, _tGold, delta);
+        bool changed = MoveRollPanel(_selfRoll, delta);
+        changed |= MoveRollPanel(_enemyRoll, delta);
         if (changed) RefreshRolledLabels();
+    }
+
+    private static bool MoveRollPanel(PanelRoll r, double delta)
+    {
+        bool changed = false;
+        changed |= MoveRoll(ref r.Hp, r.THp, delta);
+        changed |= MoveRoll(ref r.MaxHp, r.TMaxHp, delta);
+        changed |= MoveRoll(ref r.Mp, r.TMp, delta);
+        changed |= MoveRoll(ref r.MaxMp, r.TMaxMp, delta);
+        changed |= MoveRoll(ref r.Atk, r.TAtk, delta);
+        changed |= MoveRoll(ref r.Def, r.TDef, delta);
+        changed |= MoveRoll(ref r.Adf, r.TAdf, delta);
+        changed |= MoveRoll(ref r.Move, r.TMove, delta);
+        changed |= MoveRoll(ref r.Gold, r.TGold, delta);
+        return changed;
     }
 
     private static bool MoveRoll(ref double current, double target, double delta)
@@ -1558,34 +1590,56 @@ public partial class Battle : Control
 
     private void RefreshRolledLabels()
     {
-        _selfHpText.Text = $"{RoundRoll(_rHp)} / {RoundRoll(_rMaxHp)}";
-        _selfMpText.Text = $"{RoundRoll(_rMp)} / {RoundRoll(_rMaxMp)}";
-        string meta = $"攻 {RoundRoll(_rAtk)} ｜ 护甲 {RoundRoll(_rDef)} ｜ 魔抗 {RoundRoll(_rAdf)} ｜ 行动 {RoundRoll(_rMove)} ｜ 金币 {RoundRoll(_rGold)}";
-        var status = _units[_mySide].Status;
-        if (status != CombatStatus.None) meta += $" ｜ 状态：{StatusText(status)}";
-        _selfMeta.Text = meta;
+        _selfHpText.Text = $"{RoundRoll(_selfRoll.Hp)} / {RoundRoll(_selfRoll.MaxHp)}";
+        _selfMpText.Text = $"{RoundRoll(_selfRoll.Mp)} / {RoundRoll(_selfRoll.MaxMp)}";
+        _selfMeta.Text = FormatRollMeta(_selfRoll, _units[_mySide].Status);
+
+        string enemySide = _mySide == "A" ? "B" : "A";
+        _enemyHpText.Text = $"{RoundRoll(_enemyRoll.Hp)} / {RoundRoll(_enemyRoll.MaxHp)}";
+        _enemyMpText.Text = $"{RoundRoll(_enemyRoll.Mp)} / {RoundRoll(_enemyRoll.MaxMp)}";
+        _enemyStatus.Text = FormatRollMeta(_enemyRoll, _units[enemySide].Status);
     }
 
-    /// <summary>自身装备栏：用图标显示已穿戴装备（带 tooltip），新增装备时图标脉冲高亮。</summary>
-    private void UpdateSelfEquipIcons()
+    private static string FormatRollMeta(PanelRoll r, CombatStatus status)
     {
-        var sideEquip = _equipmentBySide[_mySide];
+        string meta = $"攻 {RoundRoll(r.Atk)} ｜ 护甲 {RoundRoll(r.Def)} ｜ 魔抗 {RoundRoll(r.Adf)} ｜ 行动 {RoundRoll(r.Move)} ｜ 金币 {RoundRoll(r.Gold)}";
+        if (status != CombatStatus.None)
+            meta += $" ｜ 状态：{StatusText(status)}";
+        return meta;
+    }
+
+    /// <summary>装备图标栏（双方共用）：已穿戴装备以图标显示并带 tooltip；新增装备时图标脉冲高亮。</summary>
+    private void UpdateEquipIcons(HBoxContainer container, string side, bool isSelf)
+    {
+        var sideEquip = _equipmentBySide[side];
         string sig = $"{sideEquip.GetValueOrDefault("Z")?.ToString() ?? "-"}, {sideEquip.GetValueOrDefault("X")?.ToString() ?? "-"}";
-        if (_equipIconsBuilt && sig == _equipSig) return;
+        bool built = isSelf ? _equipIconsBuilt : _enemyEquipBuilt;
+        string oldSig = isSelf ? _equipSig : _enemyEquipSig;
+        if (built && sig == oldSig) return;
+
         string oldZ = "-", oldX = "-";
-        if (_equipIconsBuilt)
+        if (built)
         {
-            var oldParts = _equipSig.Split(',');
+            var oldParts = oldSig.Split(',');
             if (oldParts.Length == 2)
             {
                 oldZ = oldParts[0].Trim();
                 oldX = oldParts[1].Trim();
             }
         }
-        bool initial = !_equipIconsBuilt;
-        _equipSig = sig;
-        _equipIconsBuilt = true;
-        foreach (var child in _selfEquip.GetChildren())
+        bool initial = !built;
+        if (isSelf)
+        {
+            _equipIconsBuilt = true;
+            _equipSig = sig;
+        }
+        else
+        {
+            _enemyEquipBuilt = true;
+            _enemyEquipSig = sig;
+        }
+
+        foreach (var child in container.GetChildren())
             child.QueueFree();
 
         foreach (var slot in new[] { "Z", "X" })
@@ -1598,14 +1652,15 @@ public partial class Battle : Control
                 ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
                 StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
                 MouseFilter = Control.MouseFilterEnum.Stop,
-                TooltipText = UiHelpers.Wrap($"{slot} 槽 · {def.Name}\n{def.Describe}"),
+                TooltipText = UiHelpers.Wrap($"{(isSelf ? "我方" : "敌方")} {slot} 槽 · {def.Name}\n{def.Describe}"),
             };
             string iconPath = Net.ItemIcon(itemId);
             if (!string.IsNullOrEmpty(iconPath) && ResourceLoader.Exists(iconPath))
                 rect.Texture = GD.Load<Texture2D>(iconPath);
             else
                 rect.AddChild(new Label { Text = "◆", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
-            _selfEquip.AddChild(rect);
+            container.AddChild(rect);
+
             string oldForSlot = slot == "Z" ? oldZ : oldX;
             if (!initial && oldForSlot != itemId.ToString())
                 PulseEquipIcon(rect);

@@ -193,16 +193,6 @@ public class ResolutionAndAiTests
         Assert.DoesNotContain(16, richest.PlayerA.Box.Items);
     }
 
-    [Fact]
-    public void AiBanIsRandomNotFixed()
-    {
-        var available = Enumerable.Range(1, 12).ToList();
-        var picks = Enumerable.Range(0, 80)
-            .Select(_ => AiBrain.ChooseBan(BattleTestHelper.Catalog, available))
-            .ToList();
-        Assert.True(picks.Distinct().Count() > 3, "AI 禁用应当随机而非固定");
-    }
-
     private static void DrainShop(BattleSession session)
     {
         var driver = new AiDriver();
