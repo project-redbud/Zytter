@@ -13,5 +13,5 @@ if (-not (Test-Path $godot)) {
     exit 1
 }
 
-Write-Host "启动客户端（服务器地址默认为 http://127.0.0.1:17717，可在界面修改）……"
-Start-Process -FilePath $godot -ArgumentList "--path", "`"$project`""
+Write-Host "启动客户端（本地开发模式：连接 http://127.0.0.1:17717，可在界面切换官方/第三方服务器）……"
+Start-Process -FilePath $godot -ArgumentList "--path", "`"$project`"", "--", "--server=http://127.0.0.1:17717"

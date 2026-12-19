@@ -122,11 +122,13 @@ dotnet run --project src/Zytter.Server          # 监听 http://0.0.0.0:17717
 # 2. 启动客户端（Godot 4.8 Mono，位于 ..\Godot）
 & "..\Godot\Godot_v4.8-stable_mono_win64.exe" --path src\Zytter.Client
 
-# 3. 无头机器人对战（自动化验证，两个终端各开一个；第二实例加 -- --nobgm 静音）
-& "..\Godot\Godot_v4.8-stable_mono_win64_console.exe" --path src\Zytter.Client --headless -- --bot --botname=botA
-& "..\Godot\Godot_v4.8-stable_mono_win64_console.exe" --path src\Zytter.Client --headless -- --bot --botname=botB
+# 3. 无头机器人对战（自动化验证，两个终端各开一个；第二实例加 --nobgm 静音）
+#    客户端默认隐式连接官方服务器 https://zytterserver.redbud.fun（登录界面可切换「第三方服务器」手动输入）
+#    本地联调/机器人请用 --server= 指向本机服务
+& "..\Godot\Godot_v4.8-stable_mono_win64_console.exe" --path src\Zytter.Client --headless -- --bot --botname=botA --server=http://127.0.0.1:17717
+& "..\Godot\Godot_v4.8-stable_mono_win64_console.exe" --path src\Zytter.Client --headless -- --bot --botname=botB --nobgm --server=http://127.0.0.1:17717
 
-# 或一键脚本（自动双开，第二个窗口静音）
+# 或一键脚本（自动双开，第二个窗口静音；本地脚本已自带 --server=http://127.0.0.1:17717）
 play-two-clients.bat
 ```
 

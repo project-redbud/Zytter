@@ -13,7 +13,7 @@ if not exist "%GODOT%" (
     exit /b 1
 )
 
-start "" "%GODOT%" --path "%PROJECT%"
+start "" "%GODOT%" --path "%PROJECT%" -- --server=http://127.0.0.1:17717
 ping -n 3 127.0.0.1 >nul
-start "" "%GODOT%" --path "%PROJECT%" -- --nobgm
+start "" "%GODOT%" --path "%PROJECT%" -- --nobgm --server=http://127.0.0.1:17717
 echo Two client windows launched. Window 2 has BGM disabled. Server: http://127.0.0.1:17717

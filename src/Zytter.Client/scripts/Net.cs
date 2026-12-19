@@ -15,7 +15,10 @@ public partial class Net : Node
 {
     public static Net Instance { get; private set; } = null!;
 
-    private string _serverUrl = "http://127.0.0.1:17717";
+    /// <summary>官方服务器地址（登录界面默认隐式连接；切换第三方服务器时可手动输入覆盖）。</summary>
+    public const string OfficialServerUrl = "https://zytterserver.redbud.fun";
+
+    private string _serverUrl = OfficialServerUrl;
 
     /// <summary>服务器地址（自动去除首尾空白与末尾斜杠：避免拼出 //hubs/... 被服务器/反代返回 404）。</summary>
     public string ServerUrl
@@ -32,6 +35,10 @@ public partial class Net : Node
             s = s[..^1];
         return s;
     }
+
+    /// <summary>是否为官方服务器地址（忽略大小写与末尾斜杠）。</summary>
+    public static bool IsOfficialServerUrl(string? url) =>
+        string.Equals(NormalizeServerUrl(url), OfficialServerUrl, StringComparison.OrdinalIgnoreCase);
 
     public string Token { get; set; } = "";
     public string Username { get; set; } = "";
@@ -109,6 +116,11 @@ public partial class Net : Node
         }
 
         LoadSession();
+
+        // 开发/自动化测试：--server=http://127.0.0.1:17717 覆盖默认官方服务器或已保存地址
+        string? serverArg = args.FirstOrDefault(a => a.StartsWith("--server=", StringComparison.Ordinal));
+        if (serverArg is not null)
+            ServerUrl = serverArg["--server=".Length..];
     }
 
     // ==================== 会话持久化（记住登录状态） ====================

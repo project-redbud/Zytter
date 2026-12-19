@@ -14,4 +14,4 @@ if not exist "%GODOT%" (
     exit /b 1
 )
 
-start "" "%GODOT%" --path "%PROJECT%" -- --nobgm
+start "" "%GODOT%" --path "%PROJECT%" -- --nobgm --server=http://127.0.0.1:17717

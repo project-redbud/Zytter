@@ -19,7 +19,19 @@ public partial class Login : Control
     private Button _blogLink = null!;
     private Button _quitLink = null!;
     private Button _copyrightLink = null!;
+    private Button _officialServer = null!;
+    private Button _manualServer = null!;
+    private Control _serverRow = null!;
+    private Label _officialInfo = null!;
     private Label _status = null!;
+
+    /// <summary>是否官方服务器模式（true=隐式连接官方地址；false=手动输入第三方地址）。</summary>
+    private bool _officialMode = true;
+
+    /// <summary>上次手动填写的第三方服务器地址（在官方/第三方之间切换时保留）。</summary>
+    private string _manualUrl = "http://127.0.0.1:17717";
+
+    private const string DefaultManualUrl = "http://127.0.0.1:17717";
 
     public override void _Ready()
     {
@@ -36,16 +48,32 @@ public partial class Login : Control
         _blogLink = GetNode<Button>("%BlogLink");
         _quitLink = GetNode<Button>("%QuitLink");
         _copyrightLink = GetNode<Button>("%CopyrightLink");
+        _officialServer = GetNode<Button>("%OfficialServer");
+        _manualServer = GetNode<Button>("%ManualServer");
+        _serverRow = GetNode<Control>("%ServerRow");
+        _officialInfo = GetNode<Label>("%OfficialServerInfo");
         _status = GetNode<Label>("%Status");
 
         _enterGame.Pressed += OnLoginPressed;
-        _registerLink.Pressed += () => GetTree().ChangeSceneToFile("res://scenes/Register.tscn");
+        _registerLink.Pressed += OnRegisterLinkPressed;
         _offlineLink.Pressed += OnOfflinePressed;
         _blogLink.Pressed += () => OS.ShellOpen("https://zytter.redbud.fun");
         _quitLink.Pressed += () => GetTree().Quit();
         _copyrightLink.Pressed += () => OS.ShellOpen("https://zytter.redbud.fun");
 
-        _serverUrl.Text = Net.Instance.ServerUrl;
+        // 服务器选项：官方服务器（默认，隐式连接）/ 第三方服务器（手动输入地址）
+        _officialServer.Toggled += pressed => { if (pressed) OnServerModeSelected(true); };
+        _manualServer.Toggled += pressed => { if (pressed) OnServerModeSelected(false); };
+
+        // 初始模式：默认官方；若上次保存的是第三方地址，则进入手动模式并回填
+        string savedUrl = Net.NormalizeServerUrl(Net.Instance.ServerUrl);
+        bool startOfficial = savedUrl.Length == 0 || Net.IsOfficialServerUrl(savedUrl);
+        _manualUrl = startOfficial ? DefaultManualUrl : savedUrl;
+        _officialMode = startOfficial;
+        _serverUrl.Text = _manualUrl;
+        _officialServer.SetPressedNoSignal(startOfficial);
+        _manualServer.SetPressedNoSignal(!startOfficial);
+        ApplyServerMode(startOfficial);
         _username.Text = Net.Instance.Username;
         string notice = Net.Instance.ConsumeLoginNotice();
         if (notice.Length > 0)
@@ -208,6 +236,78 @@ public partial class Login : Control
         }
     }
 
+    /// <summary>切换服务器选项：官方=隐藏地址并隐式连接；第三方=展开地址输入并保留上次填写值。</summary>
+    private void OnServerModeSelected(bool official)
+    {
+        if (official == _officialMode)
+        {
+            ApplyServerMode(official);
+            return;
+        }
+        if (official)
+        {
+            string manual = Net.NormalizeServerUrl(_serverUrl.Text);
+            if (manual.Length > 0) _manualUrl = manual;
+        }
+        else
+        {
+            _serverUrl.Text = _manualUrl;
+            _serverUrl.GrabFocus();
+            _serverUrl.SelectAll();
+        }
+        ApplyServerMode(official);
+    }
+
+    /// <summary>应用服务器选项的界面表现，并同步当前生效的服务器地址（供注册页继承）。</summary>
+    private void ApplyServerMode(bool official)
+    {
+        _officialMode = official;
+        _serverRow.Visible = !official;
+        _officialInfo.Visible = official;
+        if (official)
+        {
+            Net.Instance.ServerUrl = Net.OfficialServerUrl;
+        }
+        else
+        {
+            string manual = Net.NormalizeServerUrl(_serverUrl.Text);
+            if (manual.Length > 0)
+            {
+                _manualUrl = manual;
+                Net.Instance.ServerUrl = manual;
+            }
+        }
+    }
+
+    /// <summary>提交当前服务器选择：官方直接使用官方地址；第三方校验 http/https 地址并回显规范化结果。</summary>
+    private bool CommitServerSelection()
+    {
+        if (_officialMode)
+        {
+            Net.Instance.ServerUrl = Net.OfficialServerUrl;
+            return true;
+        }
+        string manual = Net.NormalizeServerUrl(_serverUrl.Text);
+        bool valid = Uri.TryCreate(manual, UriKind.Absolute, out var uri)
+                     && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+                     && !string.IsNullOrEmpty(uri.Host);
+        if (!valid) return false;
+        _manualUrl = manual;
+        Net.Instance.ServerUrl = manual;
+        _serverUrl.Text = manual; // 回显规范化后的地址（去掉末尾斜杠）
+        return true;
+    }
+
+    private void OnRegisterLinkPressed()
+    {
+        if (!CommitServerSelection())
+        {
+            _status.Text = "请输入正确的第三方服务器地址（例如 https://your-server.example.com）。";
+            return;
+        }
+        GetTree().ChangeSceneToFile("res://scenes/Register.tscn");
+    }
+
     /// <summary>离线模式：不连接服务器，直接进入本地主界面使用单人练习（人机对战）。</summary>
     private void OnOfflinePressed()
     {
@@ -220,8 +320,11 @@ public partial class Login : Control
         SetBusy(true, "正在登录……");
         try
         {
-            Net.Instance.ServerUrl = _serverUrl.Text.Trim();
-            _serverUrl.Text = Net.Instance.ServerUrl; // 回显规范化后的地址（去掉末尾斜杠）
+            if (!CommitServerSelection())
+            {
+                _status.Text = "请输入正确的第三方服务器地址（例如 https://your-server.example.com）。";
+                return;
+            }
             await Net.Instance.EnsureLobbyAsync();
             var result = await Net.Instance.Lobby!.InvokeAsync<AuthResult>("Login", _username.Text.Trim(), _password.Text);
             if (result.Success)
@@ -256,6 +359,8 @@ public partial class Login : Control
     {
         _enterGame.Disabled = busy;
         _registerLink.Disabled = busy;
+        _officialServer.Disabled = busy;
+        _manualServer.Disabled = busy;
         if (message is not null) _status.Text = message;
     }
 }
