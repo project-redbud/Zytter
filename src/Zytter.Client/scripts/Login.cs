@@ -241,7 +241,9 @@ public partial class Login : Control
             string detail = ex.InnerException is null
                 ? ex.Message
                 : $"{ex.Message}（{ex.InnerException.Message}）";
-            _status.Text = $"连接服务器失败：{detail}";
+            _status.Text = Net.IsConnectivityError(ex)
+                ? $"无法连接服务器，请检查服务器地址或网络。\n{detail}"
+                : $"登录失败：{detail}";
         }
         finally
         {

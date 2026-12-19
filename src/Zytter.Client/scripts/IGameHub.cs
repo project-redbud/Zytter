@@ -48,11 +48,14 @@ public sealed class SignalRGameHub : IGameHub
 
     public Task DisposeAsync() => _connection.DisposeAsync().AsTask();
 
+    // 注意：HubConnection 的 params 重载在传入 object?[] 时会被绑定成「单个数组参数」，
+    // 导致服务端收到参数个数不符（"Failed to invoke '...' due to an error on the server."）。
+    // 统一使用显式 args 数组重载。
     public Task InvokeAsync(string method, params object?[] args) =>
-        _connection.InvokeAsync(method, args);
+        _connection.InvokeCoreAsync(method, args);
 
     public Task<T> InvokeAsync<T>(string method, params object?[] args) =>
-        _connection.InvokeAsync<T>(method, args);
+        _connection.InvokeCoreAsync<T>(method, args);
 
     public Task<object?> InvokeCoreAsync(string method, Type returnType, object?[] args, CancellationToken cancellationToken) =>
         _connection.InvokeCoreAsync(method, returnType, args, cancellationToken);
