@@ -17,46 +17,11 @@ public static class AiBrain
     // ==================== 战斗行动 ====================
 
     /// <summary>
-    /// 构建行动候选（按优先级从高到低）：低血喝药 → 敌方目标技能(R→E→W→Q) → 普攻 → 放弃。
-    /// AI 驱动依次尝试，引擎校验失败（如状态/魔法不足）时自动回退到下一候选。
+    /// 构建行动候选（按优先级从高到低）：低血喝药 → 逐英雄攻略决策表（<see cref="AiHeroPolicy"/>）
+    /// → 普攻 → 放弃。由 AiDriver 依次尝试，规则校验失败自动回退。
     /// </summary>
-    public static IReadOnlyList<PlayerAction> BuildActionCandidates(BattleSession session, BattleSide side)
-    {
-        var me = session.Player(side).Current;
-        if (me is null || me.IsDead)
-            return new PlayerAction[] { new SkipAction() };
-
-        var candidates = new List<PlayerAction>();
-        var player = session.Player(side);
-
-        // 1. 低血量时喝药（大回复药优先于中回复药）
-        if (me.Stats.Hp < me.Stats.MaxHp * 0.5)
-        {
-            if (player.Box.Contains(4)) candidates.Add(new UseItemAction(4));
-            else if (player.Box.Contains(3)) candidates.Add(new UseItemAction(3));
-        }
-
-        // 2. 可施法时释放敌方目标技能（终极技优先）
-        if (me.Status.CanCast())
-        {
-            foreach (var slot in new[] { SkillSlot.R, SkillSlot.E, SkillSlot.W, SkillSlot.Q })
-            {
-                var skill = me.GetSkill(slot);
-                if (skill is null) continue;
-                if (skill.Definition.Target != SkillTarget.Enemy) continue;
-                if (me.Stats.Mp >= skill.Definition.Mp)
-                    candidates.Add(new CastSkillAction(slot));
-            }
-        }
-
-        // 3. 可普攻时普攻
-        if (me.Status.CanBasicAttack())
-            candidates.Add(new BasicAttackAction());
-
-        // 4. 兜底：放弃
-        candidates.Add(new SkipAction());
-        return candidates;
-    }
+    public static IReadOnlyList<PlayerAction> BuildActionCandidates(BattleSession session, BattleSide side) =>
+        AiHeroPolicy.BuildActionCandidates(session, side);
 
     // ==================== 商店 ====================
 
@@ -71,6 +36,11 @@ public static class AiBrain
     private const int NewLeafNotesId = 18;
     private const int PojunSpearId = 19;
     private const int NightBanquetId = 26;
+    private const int StudentBadgeId = 25;
+    private const int VickyRobeId = 20;
+    private const int MoonCloakId = 21;
+    private const int ToughShieldId = 22;
+    private const int GuardRingId = 23;
 
     /// <summary>
     /// 当前阵容下 AI 期望购买的装备优先级（按顺序取前两件填满 Z/X 槽）：
@@ -83,6 +53,18 @@ public static class AiBrain
         var hero = player.Current?.Hero;
         var enemyRoster = session.Player(side.Opponent()).Roster;
         var list = new List<int>();
+
+        // 0. 刘晓释·秒杀路线（对方为软输出）：按攻略穿防御装备提高生存，靠 Q/E 磨出秒杀
+        var enemyCurrent = session.Opponent(side).Current;
+        if (hero is { Id: 2 } && enemyCurrent is not null && !AiHeroPolicy.IsEnemyHardThreat(session, enemyCurrent))
+        {
+            bool physical = AiHeroPolicy.IsEnemyPhysicalBasic(session, enemyCurrent);
+            list.Add(physical ? ToughShieldId : MoonCloakId);
+            list.Add(GuardRingId);
+            list.Add(physical ? MoonCloakId : ToughShieldId);
+            list.Add(VickyRobeId);
+            return list;
+        }
 
         // 1. 红月神杖（通用，所有英雄优先；第二次购买升级为二阶）
         if (!OwnsEquipment(player, RedMoonStaffTier2Id))
@@ -97,6 +79,10 @@ public static class AiBrain
         // 3. 按英雄流派选择
         if (hero is not null)
         {
+            // 奕阳（概率论）：首推学生会的会徽 +3 行动力；基础 4 + 3 + 屠杀之风 2 = 9 → 暗影之刺必中
+            if (hero.Id == 1)
+                list.Add(StudentBadgeId);
+
             if (IsMage(hero))
             {
                 // 法师/魔法：回蓝稳定(>=3)优先紫月神杖（技能持续输出）；其余偏爆发魔法优先新叶手札（魔穿）
@@ -166,6 +152,21 @@ public static class AiBrain
         {
             if (gold >= catalog.GetItem(SmallPotionId).Gold)
                 return SmallPotionId;
+        }
+
+        // 1.5 刘晓释·秒杀路线（敌方软输出）：只买防御装，买不起就攒钱；不拿攻击装/补位装占装备槽
+        var heroDef = me?.Hero;
+        var enemyCur = session.Opponent(side).Current;
+        if (heroDef is { Id: 2 } && enemyCur is not null && !AiHeroPolicy.IsEnemyHardThreat(session, enemyCur))
+        {
+            if (OwnedEquipmentCount(player, catalog) >= 2)
+                return null;
+            foreach (int candidate in DesiredEquipmentOrder(session, side))
+            {
+                if (OwnsEquipment(player, candidate)) continue;
+                if (gold >= catalog.GetItem(candidate).Gold) return candidate;
+            }
+            return null;
         }
 
         // 2. 红月神杖（通用）优先：已有一阶但未升二阶时先攒钱/购买第二次完成升级
@@ -243,8 +244,9 @@ public static class AiBrain
         return null;
     }
 
-    /// <summary>结晶之力分支选择（固定分支 1，简单策略）。</summary>
-    public static int ChooseCrystalBranch() => 1;
+    /// <summary>结晶之力分支选择：按英雄攻略/装备路线（详见 <see cref="AiHeroPolicy.ChooseCrystalBranch"/>）。</summary>
+    public static int ChooseCrystalBranch(BattleSession session, BattleSide side) =>
+        AiHeroPolicy.ChooseCrystalBranch(session, side);
 
     /// <summary>复苏选择：有高级复苏胶囊用高级，否则普通，再否则取消。</summary>
     public static ReviveChoice ChooseRevive(BattleSession session, BattleSide side)

@@ -30,6 +30,25 @@ public class ResolutionAndAiTests
     }
 
     [Fact]
+    public void ActionInvalidatedBeforeDelayedResolutionIsSkippedNotThrown()
+    {
+        // 罗天杰第 2 回合 HP10 提交断骨剑（合法），但奕阳先手普攻把他打到 5 血 → 结算时不足 7 血
+        var session = BattleTestHelper.CreateSession(seed: 41, rosterA: new[] { 1 }, rosterB: new[] { 4 });
+        BattleTestHelper.EnterActionPhase(session, 2);
+        session.PlayerA.Current!.Stats.AddActionPower(10); // 确保 A 先手
+        var luo = session.PlayerB.Current!;
+        luo.Stats.AddHp(-(luo.Stats.Hp - 10));
+        luo.Stats.AddMp(10);
+
+        session.Execute(new SubmitActionCommand(BattleSide.A, new BasicAttackAction()));
+        session.Execute(new SubmitActionCommand(BattleSide.B, new CastSkillAction(SkillSlot.E))); // 提交时 HP10 > 7 合法
+        BattleTestHelper.Tick(session, 5.01);
+
+        Assert.Contains(session.Log, e => e is ActionSkippedEvent { Side: BattleSide.B, Reason: "bone_breaker_hp" });
+        Assert.True(session.PlayerB.Current!.Stats.Hp <= 7); // 仅受先手普攻，断骨剑被跳过未再自损
+    }
+
+    [Fact]
     public void DeathAnnouncedImmediatelyButReviveDelayedTwoSeconds()
     {
         var session = BattleTestHelper.CreateSession(seed: 2, rosterA: new[] { 1 }, rosterB: new[] { 1, 2 });
@@ -56,7 +75,7 @@ public class ResolutionAndAiTests
     [Fact]
     public void AiBuysPriorityEquipmentAndEquipsItInActionPhase()
     {
-        // 奕阳（MP18 / 回蓝3）：法师 → 红月神杖优先，其次紫月神杖
+        // 奕阳（MP18 / 回蓝3）：红月神杖后按攻略首选学生会的会徽（+3 行动力，配 E 凑 9 保证暗影之刺命中）
         var session = BattleTestHelper.CreateSession(seed: 3, rosterA: new[] { 1 }, rosterB: new[] { 4 });
         BattleTestHelper.EnterActionPhase(session, 5);
         BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
@@ -67,11 +86,11 @@ public class ResolutionAndAiTests
         var roomId = Guid.NewGuid();
         driver.TickBattle(session, BattleSide.A, roomId);
 
-        // 红月神杖买两次升级为二阶红月神杖，再买紫月神杖；两件装备槽已满即停
+        // 红月神杖买两次升级为二阶红月神杖，再买学生会的会徽；两件装备槽已满即停
         Assert.Contains(27, session.PlayerA.Box.Items); // 二阶红月神杖
-        Assert.Contains(13, session.PlayerA.Box.Items); // 紫月神杖
+        Assert.Contains(25, session.PlayerA.Box.Items); // 学生会的会徽（行动力 +3）
         Assert.Equal(2, session.PlayerA.Box.Count);
-        Assert.Equal(36, session.PlayerA.Wallet.Gold); // 57 - 红月6 - 升级6 - 紫月9
+        Assert.Equal(39, session.PlayerA.Wallet.Gold); // 57 - 红月6 - 升级6 - 会徽6
 
         // 关闭商店 → 进入行动阶段，AI 自动把盒中两件装备穿上 Z/X 槽
         BattleTestHelper.Tick(session, 20.01);
@@ -83,7 +102,7 @@ public class ResolutionAndAiTests
         var worn = session.PlayerA.Current!.Equipment;
         var ids = new[] { worn.GetWorn(EquipmentSlot.Z), worn.GetWorn(EquipmentSlot.X) };
         Assert.Contains(27, ids);
-        Assert.Contains(13, ids);
+        Assert.Contains(25, ids);
     }
 
     [Fact]
@@ -135,6 +154,25 @@ public class ResolutionAndAiTests
         DrainShop(s2);
 
         Assert.Contains(19, s2.PlayerA.Box.Items); // 破军之矛
+    }
+
+    [Fact]
+    public void LiuXiaoShiSoftEnemyBuysDefensiveGearForSnipeRoute()
+    {
+        // 敌方张可汐（软输出）→ 刘晓释走秒杀路线，买防御装+守护之戒，不买红月/青烟
+        var session = BattleTestHelper.CreateSession(seed: 61, rosterA: new[] { 2 }, rosterB: new[] { 8 });
+        BattleTestHelper.EnterActionPhase(session, 5);
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        Assert.Equal(BattlePhase.Shop, session.Phase);
+        session.PlayerA.Wallet.Add(15);
+
+        DrainShop(session);
+
+        Assert.Contains(23, session.PlayerA.Box.Items); // 守护之戒（+4 生命回复）
+        Assert.True(session.PlayerA.Box.Contains(21) || session.PlayerA.Box.Contains(22)); // 圣月斗篷/坚韧者之盾
+        Assert.DoesNotContain(14, session.PlayerA.Box.Items);
+        Assert.DoesNotContain(15, session.PlayerA.Box.Items);
+        Assert.Equal(2, session.PlayerA.Box.Count);
     }
 
     [Fact]

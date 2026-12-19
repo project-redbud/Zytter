@@ -224,7 +224,7 @@ public sealed class AiDriver
 
         try
         {
-            session.Execute(new CrystalChoiceCommand(aiSide, AiBrain.ChooseCrystalBranch()));
+            session.Execute(new CrystalChoiceCommand(aiSide, AiBrain.ChooseCrystalBranch(session, aiSide)));
         }
         catch (RuleViolationException) { /* 已选择时忽略 */ }
     }

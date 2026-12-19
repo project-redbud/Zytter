@@ -484,7 +484,16 @@ public sealed class BattleSession
             Emit(new ActionSkippedEvent(NextSeq(), side, "dead"));
             return;
         }
-        ExecuteAction(side, _pendingActions.GetValueOrDefault(side) ?? new SkipAction());
+        // 行动在提交时合法，但可能在结算前因对方先手伤害/状态变化失效（如断骨剑自损后血量不足）：
+        // 此时按放弃行动处理，避免单个非法动作把整场对局的结算循环打断。
+        try
+        {
+            ExecuteAction(side, _pendingActions.GetValueOrDefault(side) ?? new SkipAction());
+        }
+        catch (RuleViolationException ex)
+        {
+            Emit(new ActionSkippedEvent(NextSeq(), side, ex.Reason));
+        }
         EmitBothStatsSync(); // 技能/Buff/状态施加后立即刷新双方属性面板
     }
 
