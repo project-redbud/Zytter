@@ -136,8 +136,8 @@ public class ResolutionAndAiTests
     [Fact]
     public void AiBuysCounterItemsAccordingToEnemyRoster()
     {
-        // 敌方有张可汐(id 8) → 夜宴之声
-        var s1 = BattleTestHelper.CreateSession(seed: 5, rosterA: new[] { 1 }, rosterB: new[] { 8 });
+        // 敌方有张可汐(id 8) → 夜宴之声（用罗天杰验证通用针对装；奕阳会优先学生会会徽，见上一条测试）
+        var s1 = BattleTestHelper.CreateSession(seed: 5, rosterA: new[] { 4 }, rosterB: new[] { 8 });
         BattleTestHelper.EnterActionPhase(s1, 5);
         BattleTestHelper.PlayRound(s1, new SkipAction(), new SkipAction());
         s1.PlayerA.Wallet.Add(60);
@@ -147,7 +147,7 @@ public class ResolutionAndAiTests
         Assert.Contains(26, s1.PlayerA.Box.Items);                                      // 夜宴之声
 
         // 敌方有郑心予(id 9) → 破军之矛
-        var s2 = BattleTestHelper.CreateSession(seed: 6, rosterA: new[] { 1 }, rosterB: new[] { 9 });
+        var s2 = BattleTestHelper.CreateSession(seed: 6, rosterA: new[] { 4 }, rosterB: new[] { 9 });
         BattleTestHelper.EnterActionPhase(s2, 5);
         BattleTestHelper.PlayRound(s2, new SkipAction(), new SkipAction());
         s2.PlayerA.Wallet.Add(60);

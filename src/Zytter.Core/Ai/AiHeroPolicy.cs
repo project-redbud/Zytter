@@ -87,7 +87,14 @@ public static class AiHeroPolicy
 
     // ==================== 各英雄决策表 ====================
 
-    /// <summary>奕阳：概率论 —— 行动力凑 9 保证暗影之刺，生命/敌方生命个位数高时用 E/Q，敌方 9 血位必中。</summary>
+    /// <summary>
+    /// 奕阳（概率论）：每回合比较「成功率 × 收益」与普攻的确定收益，择优行动（不再只赌 ≥50% 概率）：
+    /// - 屠杀之风（E）：成功率 = 自身生命个位数 + 1；成功率 ≥70%、蓝量够后续连招且敌方非一击可杀时优先补，
+    ///   成功后魔法伤害 +3、行动力 +2（配学生会的会徽行动力 7 → 9，暗影之刺必中）。
+    /// - 烈日之箭（Q）：成功率 = 对方生命个位数 + 1，结晶 2 后 100% 命中；命中后接 3 回合灼烧（每跳 5+加成）。
+    /// - 暗影之刺（W）：成功率 = 行动力个位数 + 1；命中造成 10+加成 魔法伤害。
+    /// - 技能期望都不如普攻时果断普攻，避免整局只掷骰子、零输出。
+    /// </summary>
     private static void PlanYiYang(BattleSession session, BattleSide side, Combatant me, Combatant enemy, List<PlayerAction> list)
     {
         bool enemyHourglass = enemy.Buffs.Has("hourglass");
@@ -104,47 +111,52 @@ public static class AiHeroPolicy
         bool hasWind = me.Buffs.Has("slaughter_wind");
         int windRounds = me.Buffs.Get("slaughter_wind")?.RemainingRounds ?? 0;
 
-        // 屠杀之风（E）：未生效或快到期时按自身生命个位数概率尝试；满概率且将到期时续层叠加成
-        bool eDue = !hasWind || (eChance >= 0.9 && windRounds <= 2);
-        if (eDue && eChance >= 0.5 && TryAddSkill(list, session, me, SkillSlot.E))
-            return;
+        int mp = me.Stats.Mp;
+        int eCost = me.GetSkill(SkillSlot.E)?.Definition.Mp ?? 5;
+        int qCost = me.GetSkill(SkillSlot.Q)?.Definition.Mp ?? 5;
+        int wCost = me.GetSkill(SkillSlot.W)?.Definition.Mp ?? 5;
 
-        // 敌方时光沙漏：不打伤害，只做自身强化或跳过
+        // 敌方时光沙漏：伤害会被沙漏吸收，只做自身强化或跳过
         if (enemyHourglass)
         {
-            if (!hasWind && eChance >= 0.3 && TryAddSkill(list, session, me, SkillSlot.E))
+            if (!hasWind && eChance >= 0.5 && TryAddSkill(list, session, me, SkillSlot.E))
                 return;
             list.Add(new SkipAction());
             return;
         }
 
         double bonus = me.GetSkill(SkillSlot.E)?.GetState("magic_bonus") ?? 0;
-        double qValue = qChance * 3 * DamageCalculator.ComputeMagicDamage(session, me, enemy, (int)(5 + bonus));
-        double wValue = wChance * DamageCalculator.ComputeMagicDamage(session, me, enemy, (int)(10 + bonus));
-        bool qOk = qChance >= 0.5;
-        bool wOk = wChance >= 0.5;
+        double basicExpected = ExpectedPhysicalDamage(session, enemy, BasicAttackRawDamage(session, me, enemy), dodgedByBasic: true);
+        double burnTick = DamageCalculator.ComputeMagicDamage(session, me, enemy, (int)(5 + bonus));
+        double wDmg = DamageCalculator.ComputeMagicDamage(session, me, enemy, (int)(10 + bonus));
 
-        if (qOk && wOk)
+        // 屠杀之风：成功率 ≥70%、蓝量富余（留出后续技能消耗）、敌方不是普攻+灼烧就能收掉时先补
+        bool eDue = !hasWind || (windRounds <= 1 && eChance >= 0.8);
+        bool eWorth = eDue && eChance >= 0.7 && me.Status.CanCast() && mp >= eCost + 5
+                      && enemy.Stats.Hp > basicExpected + burnTick;
+        if (eWorth && TryAddSkill(list, session, me, SkillSlot.E))
+            return;
+
+        // 攻击技能期望：Q 命中后本回合结算即触发首跳灼烧，共 3 跳；W 为单次魔法伤害
+        double qValue = qChance * Math.Min(enemy.Stats.Hp, 3 * burnTick);
+        double wValue = wChance * Math.Min(enemy.Stats.Hp, wDmg);
+        bool canCast = me.Status.CanCast();
+
+        SkillSlot? bestSlot = null;
+        double bestValue = double.NegativeInfinity;
+        if (canCast && mp >= qCost && qValue > bestValue)
         {
-            if (qValue >= wValue)
-            {
-                TryAddSkill(list, session, me, SkillSlot.Q);
-                TryAddSkill(list, session, me, SkillSlot.W);
-            }
-            else
-            {
-                TryAddSkill(list, session, me, SkillSlot.W);
-                TryAddSkill(list, session, me, SkillSlot.Q);
-            }
+            bestSlot = SkillSlot.Q;
+            bestValue = qValue;
         }
-        else if (qOk)
+        if (canCast && mp >= wCost && wValue > bestValue)
         {
-            TryAddSkill(list, session, me, SkillSlot.Q);
+            bestSlot = SkillSlot.W;
+            bestValue = wValue;
         }
-        else if (wOk)
-        {
-            TryAddSkill(list, session, me, SkillSlot.W);
-        }
+        if (bestSlot is { } slot && bestValue >= basicExpected && TryAddSkill(list, session, me, slot))
+            return;
+        // 其余情况交给普攻兜底
     }
 
     /// <summary>
@@ -202,9 +214,10 @@ public static class AiHeroPolicy
         // 蓝不够连招时：Q 可偷甲（下回合强化普攻并降低敌方护甲），也可作防御技能
         if (me.Status.CanCast() && me.Stats.Mp >= qCost)
         {
-            bool stealPending = me.Buffs.Has("star_rush_steal");
+            // 偷甲仅在下个回合生效（Buff 存在即代表当前正处在偷甲回合），此时优先接普攻而非重复 Q
+            bool stealing = me.Buffs.Has("star_rush_steal");
             bool defenseNeed = me.Stats.Hp <= me.Stats.MaxHp * 0.65;
-            if (!stealPending || defenseNeed)
+            if (!stealing || defenseNeed)
                 TryAddSkill(list, session, me, SkillSlot.Q);
         }
     }

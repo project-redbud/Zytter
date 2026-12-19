@@ -131,9 +131,14 @@ public sealed class BattleSession
     private sealed class StarRushPending
     {
         public required BattleSide CasterSide { get; init; }
+        public required BattleSide VictimSide { get; init; }
+        /// <summary>施放时施法者实例 Id（期间阵亡换人则不再偷取/归还，避免误改新英雄属性）。</summary>
+        public required int CasterId { get; init; }
+        /// <summary>施放时目标实例 Id（期间阵亡换人则取消偷取；归还阶段只作用于原目标）。</summary>
+        public required int VictimId { get; init; }
         public int ApplyRend { get; init; }
         public int RestoreRend { get; init; }
-        public double Stolen { get; set; }
+        public int Stolen { get; set; }
     }
 
     public IReadOnlyList<BattleEvent> Log => _log;
@@ -709,14 +714,25 @@ public sealed class BattleSession
         }
     }
 
-    /// <summary>新星冲刺偷甲：r+1 结算末偷取 min(敌护甲,3)，r+2 结算末归还。</summary>
+    /// <summary>
+    /// 新星冲刺偷甲：原版「下个回合偷取对方至多 3 点物理护甲」仅持续 1 个完整回合。
+    /// 第 r 回合施放 → 第 r 回合结算末生效（第 r+1 回合全程生效），第 r+1 回合结算末归还并移除 Buff。
+    /// 待生效/生效期间任一方阵亡换人：偷取取消或只归还给仍在场的原英雄，不触碰新上场英雄。
+    /// </summary>
     public void ScheduleStarRush(BattleSide casterSide)
     {
+        var caster = Player(casterSide).Current;
+        var victim = Opponent(casterSide).Current;
+        if (caster is null || victim is null) return;
+
         _starRushPendings.Add(new StarRushPending
         {
             CasterSide = casterSide,
-            ApplyRend = Rend + 2,
-            RestoreRend = Rend + 3,
+            VictimSide = casterSide.Opponent(),
+            CasterId = caster.Id,
+            VictimId = victim.Id,
+            ApplyRend = Rend + 1,
+            RestoreRend = Rend + 2,
         });
     }
 
@@ -735,17 +751,21 @@ public sealed class BattleSession
         foreach (var pending in _starRushPendings.ToList())
         {
             var caster = Player(pending.CasterSide).Current;
-            var victim = Opponent(pending.CasterSide).Current;
+            var victim = Player(pending.VictimSide).Current;
+            bool casterSame = caster is not null && caster.Id == pending.CasterId && !caster.IsDead;
+            bool victimSame = victim is not null && victim.Id == pending.VictimId && !victim.IsDead;
 
-            if (Rend + 1 >= pending.ApplyRend && pending.Stolen == 0)
+            if (pending.Stolen == 0)
             {
-                if (caster is not null && !caster.IsDead && victim is not null && !victim.IsDead)
+                if (Rend + 1 < pending.ApplyRend) continue;
+
+                if (casterSame && victimSame)
                 {
-                    double stolen = Math.Min(StatsResolver.Defense(this, victim), 3);
+                    int stolen = (int)Math.Min(StatsResolver.Defense(this, victim!), 3);
                     if (stolen > 0)
                     {
-                        caster.Stats.AddDefense((int)stolen);
-                        victim.Stats.AddDefense(-(int)stolen);
+                        caster!.Stats.AddDefense(stolen);
+                        victim!.Stats.AddDefense(-stolen);
                         pending.Stolen = stolen;
                         var stealDef = Catalog.GetBuff("star_rush_steal");
                         caster.Buffs.Apply(stealDef, 1, -1);
@@ -753,27 +773,24 @@ public sealed class BattleSession
                         var stolenDef = Catalog.GetBuff("star_rush_stolen");
                         victim.Buffs.Apply(stolenDef, 1, -1);
                         Emit(new BuffAppliedEvent(NextSeq(), victim.Side, victim.Id, stolenDef.Id, stolenDef.Name, 1, -1));
-                    }
-                    else
-                    {
-                        _starRushPendings.Remove(pending);
+                        continue;
                     }
                 }
-                else
-                {
-                    _starRushPendings.Remove(pending);
-                }
+                // 无甲可偷，或施法者/目标已阵亡换人：取消本次偷取
+                _starRushPendings.Remove(pending);
             }
-            else if (pending.Stolen > 0 && Rend + 1 >= pending.RestoreRend)
+            else if (Rend + 1 >= pending.RestoreRend)
             {
-                if (caster is not null && !caster.IsDead)
+                // 归还并移除 Buff：只作用于仍在场的原施法者/原目标，
+                // 阵亡换人后绝不对新上场的英雄增减护甲（旧实现按“当前英雄”操作会永久改错数值）
+                if (casterSame)
                 {
-                    caster.Stats.AddDefense(-(int)pending.Stolen);
+                    caster!.Stats.AddDefense(-pending.Stolen);
                     caster.Buffs.Remove("star_rush_steal");
                 }
-                if (victim is not null && !victim.IsDead)
+                if (victimSame)
                 {
-                    victim.Stats.AddDefense((int)pending.Stolen);
+                    victim!.Stats.AddDefense(pending.Stolen);
                     victim.Buffs.Remove("star_rush_stolen");
                 }
                 _starRushPendings.Remove(pending);

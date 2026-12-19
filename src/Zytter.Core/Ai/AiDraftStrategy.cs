@@ -33,7 +33,7 @@ public sealed record AiDraftPlan(DraftStyle Style, DraftDamageType Damage)
     public override string ToString() => DisplayName;
 }
 
-/// <summary>英雄在禁选策略里的画像（由英雄属性 + 技能描述关键词推算，数据驱动）。</summary>
+/// <summary>英雄在禁选策略里的画像（按原版图鉴攻略与 AI 行动决策表标定）。</summary>
 public sealed class HeroDraftProfile
 {
     public int HeroId;
@@ -48,7 +48,7 @@ public sealed class HeroDraftProfile
     public double AntiMagical;  // 抗魔法
     public double Control;      // 控制威胁
     public double Sustain;      // 续航/免疫/护盾
-    public double Power;        // 综合面板（约 0.7~1.2）
+    public double Power;        // 攻略体系下的实战强度（0..1，含 AI 执行稳定性）
     public double DefNorm;      // 护甲归一
     public double AdfNorm;      // 魔抗归一
 }
@@ -67,67 +67,55 @@ public static class AiDraftStrategy
     public static HeroDraftProfile Profile(GameDataCatalog catalog, int heroId)
     {
         var h = catalog.GetHero(heroId);
-        var skills = h.SkillIds.Select(catalog.GetSkill).ToList();
-        string text = string.Join("\n", skills.Select(s => s.Name + " " + s.Describe));
 
-        int basicHints = CountWords(text, "普通攻击", "普攻", "攻击力");
-        int magicHints = CountWords(text, "魔法伤害", "魔法值", "魔法防御", "魔法穿透");
-        int physHints = CountWords(text, "物理伤害", "物理穿透", "物理护甲", "攻击力");
-        int controlHits = CountWords(text, "行动不能", "行动受限", "战斗不能", "施法不能", "攻击不能", "仅能使用普攻", "必须遵守");
-        int sustainHits = CountWords(text, "免疫", "回复", "护盾", "抵挡", "闪避", "复苏", "禁卫军");
-
-        bool physicalImmune = text.Contains("免疫所有物理伤害");
-        bool physicalReduce = text.Contains("物理伤害") && (text.Contains("减少") || text.Contains("减免"));
-        bool allImmune = text.Contains("免疫所有伤害");
-        bool evadeBasic80 = text.Contains("80%闪避普通攻击");
-        bool evadeBasic60 = text.Contains("60%闪避普通攻击");
-        bool restrictBasicOnly = text.Contains("仅能使用普攻");
-
-        double control = Clamp01(controlHits * 0.42);
-
-        double antiPhysical = Clamp01((physicalImmune ? 0.95 : 0.0)
-                                      + (physicalReduce ? 0.75 : 0.0)
-                                      + (allImmune ? 0.5 : 0.0)
-                                      + h.Def * 0.035);
-        double antiMagical = Clamp01((allImmune ? 0.85 : 0.0)
-                                     + (text.Contains("魔法防御") ? 0.15 : 0.0)
-                                     + h.Adf * 0.045);
-        double antiBasic = Clamp01((evadeBasic80 ? 0.85 : evadeBasic60 ? 0.6 : 0.0)
-                                   + antiPhysical * 0.65
-                                   + h.Def * 0.02);
-        double antiSkill = Clamp01((restrictBasicOnly ? 0.9 : 0.0)
-                                   + (allImmune ? 0.75 : 0.0)
-                                   + control * 0.35);
-
-        double sustain = Clamp01(sustainHits * 0.16 + h.Hp * 0.006);
-
-        // 流派：主普攻 / 主技能（普攻型技能文案加分，魔法/魔法值型技能文案加分）
-        double basicRaw = h.Atk * 1.2 + h.Move * 0.35 + basicHints * 3.0 + h.Def * 0.2;
-        double skillRaw = h.Mp * 0.5 + h.Remp * 1.5 + magicHints * 3.0 + h.Adf * 0.4;
-        double basicShare = Clamp01(basicRaw / (basicRaw + skillRaw), 0.08, 0.92);
-
-        // 伤害类型：物理 / 魔法
-        double physRaw = h.Atk * 1.0 + h.Move * 0.25 + physHints * 2.4 + h.Def * 0.15;
-        double magRaw = h.Mp * 0.32 + h.Remp * 0.8 + magicHints * 3.0 + h.Adf * 0.5;
-        double physShare = Clamp01(physRaw / (physRaw + magRaw), 0.08, 0.92);
-
-        double powerRaw = h.Hp * 2 + h.Atk * 3 + h.Def * 2 + h.Adf * 2 + h.Move * 2 + h.Remp;
+        // 按原版「图鉴攻略」与 AiHeroPolicy 的实际执行方式手工标定 12 名英雄画像：
+        // Basic/Skill = 主要伤害来源占比（普攻 / 技能），Physical = 物理伤害占比；
+        // AntiBasic/AntiSkill = 克制普攻队/技能队的程度，AntiPhysical/AntiMagical = 抗物理/抗魔法；
+        // Control = 控制威胁，Sustain = 续航/免疫/护盾，Power = 攻略体系下的实战强度（含执行稳定性）。
+        var (basic, physical, antiBasic, antiSkill, antiPhysical, antiMagical, control, sustain, power) = heroId switch
+        {
+            // 奕阳（概率论）：靠个位数概率与行动力 9 打灼烧/暗影之刺，结晶 2 后烈日之箭必中；行动力装未成形前输出不稳定
+            1 => (0.20, 0.15, 0.35, 0.35, 0.25, 0.45, 0.55, 0.35, 0.78),
+            // 刘晓释（魔王）：双流派（软敌防御装秒杀 / 硬敌解放真名叠层），依赖对手类型，执行波动大
+            2 => (0.55, 0.75, 0.45, 0.25, 0.50, 0.30, 0.20, 0.60, 0.52),
+            // 杨圣诺（派大星）：万金油普攻战士，新星冲刺偷甲 1 回合并强化自身护甲，星辰陨落减魔抗
+            3 => (0.80, 0.85, 0.55, 0.25, 0.55, 0.35, 0.15, 0.55, 0.60),
+            // 罗天杰（闪现人）：纯物理普攻核心，闪现克普攻，攻击装 +7 成形后断骨剑爆发极高
+            4 => (0.90, 0.95, 0.85, 0.25, 0.55, 0.20, 0.10, 0.35, 0.88),
+            // 张枫（小李飞刀）：高耗蓝法核，审判之斩收割、风之结界控场、一秒十三刀灵活转魔法伤害
+            5 => (0.15, 0.10, 0.15, 0.45, 0.15, 0.30, 0.75, 0.25, 0.64),
+            // 郈与却（资本家）：R→W→普攻连招削甲，星月奇迹/云霄之巅吃蓝量，先入为主通常不用
+            6 => (0.45, 0.35, 0.40, 0.30, 0.55, 0.45, 0.20, 0.45, 0.48),
+            // 谢悠涵（青蛙少女）：天圆地方 + 洁净之灵交替，真实伤害无视防御；时光沙漏怕控制
+            7 => (0.15, 0.05, 0.30, 0.55, 0.40, 0.55, 0.70, 0.55, 0.66),
+            // 张可汐（冰雪女王）：冰之羽翼物理免疫、冰雪十字强控、汐之抉择永久成长；怕魔法输出且前两回合弱
+            8 => (0.15, 0.10, 0.95, 0.30, 0.98, 0.45, 0.85, 0.60, 0.58),
+            // 郑心予（团宠）：流星单数回合爆发、心源神域回血、予恋之花物免+封技；回蓝装成形后持续作战极强
+            9 => (0.10, 0.10, 0.55, 0.25, 0.65, 0.35, 0.50, 0.80, 0.88),
+            // 刘珂明（二刀流）：月光剑按最大生命百分比穿甲、剑舞两连普攻，稳定高额物理输出
+            10 => (0.85, 0.90, 0.45, 0.25, 0.65, 0.20, 0.10, 0.30, 0.94),
+            // 苏璟静（公主殿下）：公主号令挡伤、光炽剑+裂缝+普攻连招、闪现+/闪现克普攻物理
+            11 => (0.35, 0.30, 0.85, 0.35, 0.60, 0.35, 0.45, 0.50, 0.88),
+            // 维多利娜（大歌姬）：纯普攻英雄，圣歌加攻加甲后一直普攻；神谕一般不用
+            12 => (0.95, 0.95, 0.45, 0.20, 0.45, 0.25, 0.10, 0.50, 0.80),
+            _ => (0.50, 0.50, 0.30, 0.30, 0.30, 0.30, 0.30, 0.30, 0.60),
+        };
 
         return new HeroDraftProfile
         {
             HeroId = heroId,
             Name = h.Name,
-            Basic = basicShare,
-            Skill = 1.0 - basicShare,
-            Physical = physShare,
-            Magical = 1.0 - physShare,
+            Basic = basic,
+            Skill = 1.0 - basic,
+            Physical = physical,
+            Magical = 1.0 - physical,
             AntiBasic = antiBasic,
             AntiSkill = antiSkill,
             AntiPhysical = antiPhysical,
             AntiMagical = antiMagical,
             Control = control,
             Sustain = sustain,
-            Power = powerRaw / 100.0,
+            Power = power,
             DefNorm = Clamp01(h.Def / 10.0),
             AdfNorm = Clamp01(h.Adf / 10.0),
         };
@@ -195,7 +183,7 @@ public static class AiDraftStrategy
         double currentScore = PlanScore(catalog, current, available, ownPicks, enemyPicks);
         double bestScore = PlanScore(catalog, best, available, ownPicks, enemyPicks);
         // 需要明显优势才换体系，避免禁选来回摇摆
-        return bestScore > currentScore * 1.12 + 3.0 ? best : current;
+        return bestScore > currentScore + 5.0 ? best : current;
     }
 
     private static double PlanScore(
@@ -222,8 +210,8 @@ public static class AiDraftStrategy
             .Take(3)
             .Sum() * 0.20;
 
-        // 敌方已选英雄克制该体系的惩罚
-        double counterPenalty = enemy.Sum(ep => CounterToPlan(ep, plan)) * 24.0;
+        // 敌方已选英雄克制该体系的惩罚（按攻略画像：物理免疫/物免/强控对对应体系的压制更重）
+        double counterPenalty = enemy.Sum(ep => CounterToPlan(ep, plan)) * 40.0;
 
         // 敌方平均护甲/魔抗对伤害类型的抑制
         double resistPenalty = 0.0;
@@ -381,25 +369,12 @@ public static class AiDraftStrategy
     {
         double styleCounter = plan.Style == DraftStyle.BasicAttack ? enemy.AntiBasic : enemy.AntiSkill;
         double damageCounter = plan.Damage == DraftDamageType.Physical ? enemy.AntiPhysical : enemy.AntiMagical;
+        // 控制同时限制两套体系，权重放低；主要看对普攻/技能的硬克制与对物理/魔法的抗性
         double control = enemy.Control * (plan.Style == DraftStyle.Skill ? 0.6 : 0.45);
-        return Clamp01(0.55 * styleCounter + 0.4 * damageCounter + 0.35 * control + 0.12 * enemy.Sustain);
+        return Clamp01(0.55 * styleCounter + 0.4 * damageCounter + 0.25 * control + 0.10 * enemy.Sustain);
     }
 
     // ==================== 工具 ====================
-
-    private static int CountWords(string text, params string[] words) => words.Sum(w => CountOccurrences(text, w));
-
-    private static int CountOccurrences(string text, string word)
-    {
-        if (string.IsNullOrEmpty(word)) return 0;
-        int count = 0, index = 0;
-        while ((index = text.IndexOf(word, index, StringComparison.Ordinal)) >= 0)
-        {
-            count++;
-            index += word.Length;
-        }
-        return count;
-    }
 
     private static double Clamp01(double v, double min = 0.0, double max = 1.0) =>
         Math.Clamp(v, min, max);

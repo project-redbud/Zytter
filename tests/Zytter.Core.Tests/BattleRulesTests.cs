@@ -383,34 +383,80 @@ public class SkillBehaviorTests
     }
 
     [Fact]
-    public void StarRushStealsArmorNextNextRound()
+    public void StarRushStealsArmorForNextRoundOnly()
     {
-        var session = BattleTestHelper.CreateSession(rosterA: new[] { 3 }, rosterB: new[] { 4 });
+        // A=杨圣诺(def2) B=张枫(def3)：新星冲刺偷 3 点护甲，只在「下个回合」生效
+        var session = BattleTestHelper.CreateSession(rosterA: new[] { 3 }, rosterB: new[] { 5 });
+        BattleTestHelper.EnterActionPhase(session, 1);
         var ysn = session.PlayerA.Current!;
         var target = session.PlayerB.Current!;
-        int targetDefBefore = target.Stats.Defense;
-        int casterDefBefore = ysn.Stats.Defense;
+        int casterDef = ysn.Stats.Defense;
+        int targetDef = target.Stats.Defense;
 
-        var effect = session.SkillEffects.Get("ysn_q");
-        var ctx = new SkillCastContext
-        {
-            Session = session,
-            Caster = ysn,
-            Target = target,
-            Slot = Data.SkillSlot.Q,
-            Runtime = ysn.GetSkill(Data.SkillSlot.Q)!,
-        };
-        ysn.Stats.AddMp(-ctx.Runtime.Definition.Mp);
-        effect.Execute(ctx);
+        BattleTestHelper.PlayRound(session, new CastSkillAction(Data.SkillSlot.Q), new SkipAction());
+        BattleTestHelper.EnterActionPhase(session, 2);
 
-        // 偷甲在 r+2 生效：推进 2 个回合
-        BattleTestHelper.Tick(session, 5.01);
+        // 第 2 回合行动阶段：偷甲生效
+        Assert.Equal(casterDef + 3, ysn.Stats.Defense);
+        Assert.Equal(targetDef - 3, target.Stats.Defense);
+        Assert.True(ysn.Buffs.Has("star_rush_steal"));
+        Assert.True(target.Buffs.Has("star_rush_stolen"));
+
+        // 第 2 回合结束（第 3 回合）：归还护甲并移除 Buff，不会永久持续
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
         BattleTestHelper.EnterActionPhase(session, 3);
-        BattleTestHelper.Tick(session, 0.01);
+        Assert.Equal(casterDef, ysn.Stats.Defense);
+        Assert.Equal(targetDef, target.Stats.Defense);
+        Assert.False(ysn.Buffs.Has("star_rush_steal"));
+        Assert.False(target.Buffs.Has("star_rush_stolen"));
+    }
 
-        // 偷取 min(护甲,3)=1（罗天杰 def1）
-        Assert.Equal(targetDefBefore - 1, target.Stats.Defense);
-        Assert.Equal(casterDefBefore + 1, ysn.Stats.Defense);
+    [Fact]
+    public void StarRushCancelsWhenCasterDiesBeforeSteal()
+    {
+        var session = BattleTestHelper.CreateSession(rosterA: new[] { 3, 4 }, rosterB: new[] { 5 });
+        BattleTestHelper.EnterActionPhase(session, 1);
+        var ysn = session.PlayerA.Current!;
+        var target = session.PlayerB.Current!;
+        int targetDef = target.Stats.Defense;
+
+        // 杨圣诺 1 血先手 Q（伤害 7 秒不掉张枫），随后被张枫普攻击杀；换人后新英雄不应被偷甲/扣甲
+        ysn.Stats.AddHp(-(ysn.Stats.Hp - 1));
+        BattleTestHelper.PlayRound(session, new CastSkillAction(Data.SkillSlot.Q), new BasicAttackAction());
+        BattleTestHelper.EnterActionPhase(session, 3);
+
+        var next = session.PlayerA.Current!;
+        Assert.Equal("罗天杰", next.Hero.Name);
+        Assert.Equal(1, next.Stats.Defense);
+        Assert.False(next.Buffs.Has("star_rush_steal"));
+        Assert.Equal(targetDef, target.Stats.Defense);
+        Assert.False(target.Buffs.Has("star_rush_stolen"));
+    }
+
+    [Fact]
+    public void StarRushRestoreSkipsSwitchedVictimAndStillRestoresCaster()
+    {
+        var session = BattleTestHelper.CreateSession(rosterA: new[] { 3 }, rosterB: new[] { 5, 4 });
+        BattleTestHelper.EnterActionPhase(session, 1);
+        var ysn = session.PlayerA.Current!;
+        var target = session.PlayerB.Current!;
+        int casterDef = ysn.Stats.Defense;
+        int targetDef = target.Stats.Defense;
+
+        BattleTestHelper.PlayRound(session, new CastSkillAction(Data.SkillSlot.Q), new SkipAction());
+        BattleTestHelper.EnterActionPhase(session, 2);
+        Assert.Equal(casterDef + 3, ysn.Stats.Defense);
+
+        // 第 2 回合目标被击杀：归还时不得把 +3 加给新上场的英雄，但施法者的护甲必须正常归还
+        target.Stats.AddHp(-(target.Stats.Hp - 1));
+        BattleTestHelper.PlayRound(session, new BasicAttackAction(), new SkipAction());
+        BattleTestHelper.EnterActionPhase(session, 3);
+
+        Assert.Equal("罗天杰", session.PlayerB.Current!.Hero.Name);
+        Assert.Equal(1, session.PlayerB.Current!.Stats.Defense);
+        Assert.False(session.PlayerB.Current!.Buffs.Has("star_rush_stolen"));
+        Assert.Equal(casterDef, ysn.Stats.Defense);
+        Assert.False(ysn.Buffs.Has("star_rush_steal"));
     }
 
     [Fact]

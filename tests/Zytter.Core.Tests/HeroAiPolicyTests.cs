@@ -69,6 +69,15 @@ public class HeroAiPolicyTests
     }
 
     [Fact]
+    public void YiYangFallsBackToBasicAttackWhenOddsNotWorthIt()
+    {
+        // 敌方罗天杰 33 血（个位 3 → Q 40%）、行动力 4（W 50%）、自身满血（E 20%）：
+        // 技能期望均低于普攻确定伤害 5，应直接普攻而不是继续赌概率
+        var session = NewActionSession(1, 4);
+        Assert.IsType<BasicAttackAction>(First(session));
+    }
+
+    [Fact]
     public void YiYangWithBadgeReachesActionPowerSevenBeforeSlaughterWind()
     {
         var session = NewActionSession(1, 4);

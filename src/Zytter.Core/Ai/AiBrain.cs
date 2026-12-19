@@ -70,6 +70,11 @@ public static class AiBrain
         if (!OwnsEquipment(player, RedMoonStaffTier2Id))
             list.Add(RedMoonStaffId);
 
+        // 1.5 奕阳（概率论）：攻略首推学生会的会徽 +3 行动力（基础 4 + 3 + 屠杀之风 2 = 9 → 暗影之刺必中），
+        //     优先级高于功能针对装；两件套 红月 + 会徽 即可成形
+        if (hero is { Id: 1 })
+            list.Add(StudentBadgeId);
+
         // 2. 根据敌方阵容选择功能装
         if (enemyRoster.Any(h => h.Id == 8)) // 张可汐：冰雪十字/汐之抉择强控 → 夜宴之声抵挡控制
             list.Add(NightBanquetId);
@@ -79,10 +84,6 @@ public static class AiBrain
         // 3. 按英雄流派选择
         if (hero is not null)
         {
-            // 奕阳（概率论）：首推学生会的会徽 +3 行动力；基础 4 + 3 + 屠杀之风 2 = 9 → 暗影之刺必中
-            if (hero.Id == 1)
-                list.Add(StudentBadgeId);
-
             if (IsMage(hero))
             {
                 // 法师/魔法：回蓝稳定(>=3)优先紫月神杖（技能持续输出）；其余偏爆发魔法优先新叶手札（魔穿）
