@@ -27,3 +27,11 @@ public sealed record ActionDto(string Kind, string? Slot = null, int? ItemId = n
 
 /// <summary>聊天消息（ChatHub 广播）。</summary>
 public sealed record ChatMessageDto(string Sender, string Text);
+
+/// <summary>英雄统计（GET /heroes/stats，复刻原版 herorating）：比率为 0~1 比例（已保留 2 位小数）。</summary>
+public sealed record HeroStatDto(
+    int HeroId, int Play, int Ban, int Pick, int Win,
+    double BanRate, double PickRate, double WinRate);
+
+/// <summary>英雄统计响应：Matches=计入统计的总对局数；Heroes 含全部英雄（未出场为 0）。</summary>
+public sealed record HeroStatsDto(int Matches, HeroStatDto[] Heroes);

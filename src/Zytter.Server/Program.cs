@@ -73,6 +73,10 @@ await using (var scope = app.Services.CreateAsyncScope())
 
 app.MapHealthChecks("/health");
 app.MapRecordEndpoints();
+app.MapHeroStatsEndpoints();
+
+// 英雄统计首次启用：HeroRatings 为空时用历史 MatchRecords 回填（幂等）
+await app.Services.GetRequiredService<MatchRecorder>().BackfillHeroStatsIfEmptyAsync();
 
 // 服务器与站点信息：首页大标题 / 赛季排行标题 / 赛季名称与起止日期均从数据库 SiteConfigs 实时读取（单行 Id=1）
 app.MapGet("/info", async (IDbContextFactory<AppDbContext> factory) =>

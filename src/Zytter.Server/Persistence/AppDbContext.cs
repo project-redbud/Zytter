@@ -17,6 +17,7 @@ public class AppDbContext : DbContext
     public DbSet<HeroOwnership> HeroOwnerships => Set<HeroOwnership>();
     public DbSet<MatchRecord> MatchRecords => Set<MatchRecord>();
     public DbSet<SiteConfig> SiteConfigs => Set<SiteConfig>();
+    public DbSet<HeroRating> HeroRatings => Set<HeroRating>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -51,6 +52,12 @@ public class AppDbContext : DbContext
             e.Property(x => x.HomeTitle).HasMaxLength(64).IsRequired();
             e.Property(x => x.BoardTitle).HasMaxLength(64).IsRequired();
             e.Property(x => x.SeasonName).HasMaxLength(32).IsRequired();
+        });
+
+        modelBuilder.Entity<HeroRating>(e =>
+        {
+            e.HasKey(x => x.HeroId);
+            e.Property(x => x.HeroId).ValueGeneratedNever();
         });
     }
 }

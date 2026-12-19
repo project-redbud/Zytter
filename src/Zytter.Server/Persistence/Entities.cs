@@ -105,3 +105,18 @@ public sealed class SiteConfig
     /// <summary>赛季结束日期（UTC 日期，展示为 YYYY年M月D日）。</summary>
     public DateOnly SeasonEnd { get; set; } = new(2027, 11, 30);
 }
+
+/// <summary>
+/// 英雄统计（复刻原版 herorating）：Play=计入统计的对局场数（每局所有英雄同步 +1，是 BP 率的分母），
+/// Ban/Pick=双方禁用/选用条目累计次数，Win=选用方获胜的累计次数。
+/// 胜率等比率不落库，由 /heroes/stats 按原版公式实时计算：
+/// banRate = ban/play、pickRate = pick/play、winRate = win/pick（保留 2 位小数）。
+/// </summary>
+public sealed class HeroRating
+{
+    public int HeroId { get; set; }
+    public int Play { get; set; }
+    public int Ban { get; set; }
+    public int Pick { get; set; }
+    public int Win { get; set; }
+}

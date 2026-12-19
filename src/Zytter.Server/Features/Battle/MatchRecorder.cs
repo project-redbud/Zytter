@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Zytter.Core.Battle;
+using Zytter.Core.Data;
 using Zytter.Server.Features.Season;
 using Zytter.Server.Persistence;
 
@@ -128,11 +129,109 @@ public sealed class MatchRecorder
             HostIp = _hostIp,
         };
         db.MatchRecords.Add(record);
+        await ApplyHeroStatsAsync(db, room, winnerIsA);
         await db.SaveChangesAsync();
         _logger.LogInformation(
             "对局 {RoomId} 已结算：胜者 {Winner}，{Rounds} 回合，Elo {EloA}{DeltaA:+0;-0} / {EloB}{DeltaB:+0;-0}",
             room.Id, winnerIsA ? idA : idB, snap.Rounds, oldEloA, eloDeltaA, oldEloB, eloDeltaB);
     }
+
+    /// <summary>
+    /// 累计英雄统计（复刻原版 herorating / addherorate，但修正为每场只记 1 次）：
+    /// 所有英雄 Play+1；双方禁用条目（跳过禁用的 0 忽略）各 Ban+1；双方选用条目各 Pick+1；胜方选用的英雄 Win+1。
+    /// </summary>
+    private static async Task ApplyHeroStatsAsync(AppDbContext db, BattleRoom room, bool winnerIsA)
+    {
+        var heroIds = GameDataCatalog.LoadDefault().Heroes.Keys.ToHashSet();
+        var ratings = await db.HeroRatings.ToDictionaryAsync(r => r.HeroId);
+        ApplyHeroStats(ratings, heroIds, room.PicksA, room.PicksB, room.BansA, room.BansB, winnerIsA);
+        foreach (var rating in ratings.Values)
+        {
+            if (db.Entry(rating).State == EntityState.Detached)
+                db.HeroRatings.Add(rating);
+        }
+    }
+
+    /// <summary>
+    /// 历史对局回填（首次启用英雄统计时执行）：HeroRatings 为空则用已有 MatchRecords 重算。
+    /// 仅统计含双方 Pick 且能判定胜负的记录；老版本残缺记录自动跳过。
+    /// </summary>
+    public async Task BackfillHeroStatsIfEmptyAsync()
+    {
+        try
+        {
+            await using var db = await _dbFactory.CreateDbContextAsync();
+            if (await db.HeroRatings.AnyAsync()) return;
+            var records = await db.MatchRecords.AsNoTracking()
+                .Where(r => r.PicksA != "" && r.PicksB != "")
+                .OrderBy(r => r.Id)
+                .ToListAsync();
+            if (records.Count == 0) return;
+
+            var heroIds = GameDataCatalog.LoadDefault().Heroes.Keys.ToHashSet();
+            var ratings = new Dictionary<int, HeroRating>();
+            foreach (var r in records)
+            {
+                if (r.PlayerAAccountId is null || r.PlayerBAccountId is null || r.WinnerAccountId is null)
+                    continue;
+                bool winnerIsA = r.WinnerAccountId == r.PlayerAAccountId;
+                ApplyHeroStats(ratings, heroIds, ParseIds(r.PicksA), ParseIds(r.PicksB),
+                    ParseIds(r.BansA), ParseIds(r.BansB), winnerIsA);
+            }
+            if (ratings.Count == 0) return;
+            db.HeroRatings.AddRange(ratings.Values);
+            await db.SaveChangesAsync();
+            _logger.LogInformation("英雄统计已从 {Count} 条历史对局回填", records.Count);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "英雄统计回填失败（已跳过，不影响启动）");
+        }
+    }
+
+    private static void ApplyHeroStats(
+        Dictionary<int, HeroRating> ratings, HashSet<int> validHeroIds,
+        IReadOnlyList<int> picksA, IReadOnlyList<int> picksB,
+        IReadOnlyList<int> bansA, IReadOnlyList<int> bansB, bool winnerIsA)
+    {
+        HeroRating Get(int heroId)
+        {
+            if (!ratings.TryGetValue(heroId, out var r))
+            {
+                r = new HeroRating { HeroId = heroId };
+                ratings[heroId] = r;
+            }
+            return r;
+        }
+
+        foreach (int heroId in validHeroIds)
+            Get(heroId).Play++;
+
+        foreach (int heroId in bansA.Concat(bansB))
+        {
+            if (heroId > 0 && validHeroIds.Contains(heroId))
+                Get(heroId).Ban++;
+        }
+
+        foreach (int heroId in picksA.Concat(picksB))
+        {
+            if (heroId > 0 && validHeroIds.Contains(heroId))
+                Get(heroId).Pick++;
+        }
+
+        foreach (int heroId in winnerIsA ? picksA : picksB)
+        {
+            if (heroId > 0 && validHeroIds.Contains(heroId))
+                Get(heroId).Win++;
+        }
+    }
+
+    private static int[] ParseIds(string csv) =>
+        string.IsNullOrWhiteSpace(csv)
+            ? Array.Empty<int>()
+            : csv.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+                .Select(s => int.TryParse(s, out int v) ? v : 0)
+                .ToArray();
 
     /// <summary>按原版 Fight.java 胜/负分支更新账户赛季数据、Elo、Rating 与 Best 记录。</summary>
     private static void ApplyAccountResult(Account account, bool won, int eloDelta, double matchRating)

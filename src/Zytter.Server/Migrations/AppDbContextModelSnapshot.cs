@@ -99,6 +99,28 @@ namespace Zytter.Server.Migrations
                     b.ToTable("HeroOwnerships");
                 });
 
+            modelBuilder.Entity("Zytter.Server.Persistence.HeroRating", b =>
+                {
+                    b.Property<int>("HeroId")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Ban")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Pick")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Play")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<int>("Win")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("HeroId");
+
+                    b.ToTable("HeroRatings");
+                });
+
             modelBuilder.Entity("Zytter.Server.Persistence.MatchRecord", b =>
                 {
                     b.Property<long>("Id")
