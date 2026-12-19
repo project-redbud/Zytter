@@ -113,6 +113,7 @@ public partial class Battle : Control
     private readonly System.Collections.Concurrent.ConcurrentQueue<string> _chatQueue = new();
     private Label _scoreBoard = null!;
     private PanelContainer _resultPanel = null!;
+    private BattleFx _fx = null!;
 
     // 技能状态信息（purity/kill_chance/oracle），用于动态 tooltip 与神谕提示
     private readonly Dictionary<string, Dictionary<string, int>> _skillInfo = new()
@@ -198,6 +199,19 @@ public partial class Battle : Control
         GetNode<Button>("%ConfirmNo").Pressed += () => { _confirmPanel.Visible = false; _pendingConfirm = ""; };
 
         SettingsButton.Attach(this, 34, 10, 10); // 仅右上角叠加，不改动原界面 Root 布局（顶栏已留 34px 占位）
+
+        // 受击/命中动效与浮动伤害数字层（最上层，不拦截鼠标）
+        _fx = new BattleFx { Name = "BattleFx" };
+        AddChild(_fx);
+        _fx.AnchorLeft = 0f;
+        _fx.AnchorTop = 0f;
+        _fx.AnchorRight = 1f;
+        _fx.AnchorBottom = 1f;
+        _fx.OffsetLeft = 0f;
+        _fx.OffsetTop = 0f;
+        _fx.OffsetRight = 0f;
+        _fx.OffsetBottom = 0f;
+        _fx.Bind(GetNode<Control>("Root"), _selfPortrait, _enemyPortrait);
 
         _log.BbcodeEnabled = true;
 
@@ -563,17 +577,28 @@ public partial class Battle : Control
                 else
                     AppendLog($"{SideName(attack.Side)}发起普攻（闪避判定：掷出 {attack.DodgeRoll}，需小于 {attack.DodgeThreshold}，未闪避）");
                 if (live)
+                {
                     Net.Instance.PlaySfx("atk");
+                    if (attack.Dodged)
+                        _fx.PlayDodge(attack.Side.ToString() != _mySide); // 被攻击方闪避
+                }
                 break;
             case DamageDealtEvent damage:
                 AppendLog($"{SideName(damage.TargetSide)}受到 {damage.Amount} 点伤害", "red");
                 if (live)
+                {
                     ApplyHpDelta(damage.TargetSide.ToString(), -damage.Amount);
+                    // 浮动伤害数字与受击特效：红=物理 / 蓝=魔法 / 白=真实
+                    _fx.PlayDamage(damage.TargetSide.ToString() == _mySide, damage.Amount, damage.Type);
+                }
                 break;
             case HealedEvent heal:
                 AppendLog($"{SideName(heal.Side)}回复 {heal.Amount} 点生命", "green");
                 if (live)
+                {
                     ApplyHpDelta(heal.Side.ToString(), heal.Amount);
+                    _fx.PlayHeal(heal.Side.ToString() == _mySide, heal.Amount);
+                }
                 break;
             case MpChangedEvent mp:
                 if (live)
@@ -677,6 +702,7 @@ public partial class Battle : Control
                 {
                     _deaths[died.Side.ToString()]++;
                     Net.Instance.PlaySfx("dead");
+                    _fx.PlayDeath(died.Side.ToString() == _mySide);
                     UpdateBattleBgm();
                     UpdateScoreBoard();
                     // 阵亡后结晶之力选择已失效：自动关闭分支弹窗，避免点了无法选择也关不掉
