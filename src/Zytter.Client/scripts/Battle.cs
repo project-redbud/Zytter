@@ -139,6 +139,14 @@ public partial class Battle : Control
     private int _buffVersion;
     private bool _buffIconsBuilt;
 
+    // ===== 装备图标栏 / 属性面板数值滚动 =====
+    private HBoxContainer _selfEquip = null!;
+    private bool _equipIconsBuilt;
+    private string _equipSig = "";
+    private bool _rollInit;
+    private double _rHp, _rMaxHp, _rMp, _rMaxMp, _rAtk, _rDef, _rAdf, _rMove, _rGold;
+    private double _tHp, _tMaxHp, _tMp, _tMaxMp, _tAtk, _tDef, _tAdf, _tMove, _tGold;
+
     public override void _Ready()
     {
         _roundLabel = GetNode<Label>("%RoundLabel");
@@ -161,6 +169,7 @@ public partial class Battle : Control
         _enemyStatus = GetNode<Label>("%EnemyStatus");
         _selfBuffs = GetNode<HBoxContainer>("%SelfBuffs");
         _enemyBuffs = GetNode<HBoxContainer>("%EnemyBuffs");
+        _selfEquip = GetNode<HBoxContainer>("%SelfEquip");
         _q = GetNode<Button>("%Q");
         _w = GetNode<Button>("%W");
         _e = GetNode<Button>("%E");
@@ -258,6 +267,9 @@ public partial class Battle : Control
 
     public override void _Process(double delta)
     {
+        // 属性面板数值滚动（装备/成长造成的数值变化平滑过渡）
+        UpdateRollingDisplay(delta);
+
         // 各阶段倒计时统一刷新（运筹帷幄/商店/励兵秣马/兵戎相见/热身）
         if (_phaseRemaining > 0 && _currentPhase != BattlePhase.Ended)
         {
@@ -414,6 +426,15 @@ public partial class Battle : Control
             unit.BuffDurations.Clear();
             unit.Status = CombatStatus.None;
             _buffVersion++;
+            // 初始/换人先用英雄基础属性打底，权威 HeroStatsSyncEvent 到达后再覆盖校正
+            if (heroId != 0 && _catalog.Heroes.ContainsKey(heroId))
+            {
+                var hero = _catalog.GetHero(heroId);
+                unit.Attack = hero.Atk;
+                unit.Defense = hero.Def;
+                unit.MagicDefense = hero.Adf;
+                unit.ActionPower = hero.Move;
+            }
         }
     }
 
@@ -567,6 +588,12 @@ public partial class Battle : Control
                 {
                     ApplyMpDelta(cast.Side.ToString(), -cast.MpCost);
                     Net.Instance.PlaySfx("magic");
+                    if (_catalog.Skills.TryGetValue(cast.SkillId, out var skillDef))
+                    {
+                        bool casterOnSelf = cast.Side.ToString() == _mySide;
+                        int casterHeroId = _units[cast.Side.ToString()].HeroId;
+                        _fx.PlaySkillCast(casterOnSelf, skillDef, ResolveSkillIconTexture(casterHeroId, skillDef.Id));
+                    }
                 }
                 break;
             case BasicAttackEvent attack:
@@ -579,6 +606,7 @@ public partial class Battle : Control
                 if (live)
                 {
                     Net.Instance.PlaySfx("atk");
+                    _fx.PlayBasicAttack(attack.Side.ToString() == _mySide, !attack.Dodged);
                     if (attack.Dodged)
                         _fx.PlayDodge(attack.Side.ToString() != _mySide); // 被攻击方闪避
                 }
@@ -602,7 +630,11 @@ public partial class Battle : Control
                 break;
             case MpChangedEvent mp:
                 if (live)
+                {
                     ApplyMpDelta(mp.Side.ToString(), mp.Delta);
+                    if (mp.Delta > 0)
+                        _fx.PlayMana(mp.Side.ToString() == _mySide, mp.Delta);
+                }
                 break;
             case GoldChangedEvent gold:
                 if (live)
@@ -633,6 +665,11 @@ public partial class Battle : Control
                 break;
             case ItemUsedEvent item:
                 AppendLog($"{SideName(item.Side)}使用了【{item.ItemName}】");
+                if (live)
+                {
+                    var usedItem = _catalog.GetItem(item.ItemId);
+                    _fx.PlayItemUse(item.Side.ToString() == _mySide, usedItem, ItemFlyOrigin());
+                }
                 break;
             case EquipmentChangedEvent equip:
                 if (live)
@@ -640,6 +677,14 @@ public partial class Battle : Control
                     _equipmentBySide[equip.Side.ToString()][equip.Slot] = equip.ItemId;
                     if (equip.Side.ToString() == _mySide)
                         _equipment[equip.Slot] = equip.ItemId;
+                    if (equip.ItemId is { } equippedId)
+                    {
+                        bool onSelf = equip.Side.ToString() == _mySide;
+                        var equippedDef = _catalog.GetItem(equippedId);
+                        _fx.PlayEquip(onSelf, equippedId, ItemFlyOrigin());
+                        _fx.PlayStatChanges(onSelf, equippedDef);
+                    }
+                    if (_itemBoxPanel.Visible) RebuildItemBoxPanel();
                 }
                 break;
             case HeroStatsSyncEvent sync:
@@ -714,10 +759,13 @@ public partial class Battle : Control
                 AppendLog($"{SideName(switched.Side)}换上了【{switched.HeroName}】（HP {switched.MaxHp}/{switched.MaxHp}，MP {switched.MaxMp}/{switched.MaxMp}）", "sky");
                 if (live)
                 {
-                    _switchedSideThisDrain = switched.Side.ToString();
+                    string switchedSide = switched.Side.ToString();
+                    bool switchedSelf = switchedSide == _mySide;
+                    var oldPortraitTex = switchedSelf ? _selfPortrait.Texture : _enemyPortrait.Texture;
+                    _switchedSideThisDrain = switchedSide;
                     Net.Instance.PlaySfx("kill");
                     UpdateBattleBgm();
-                    if (switched.Side.ToString() == _mySide)
+                    if (switchedSelf)
                     {
                         var heroId = _catalog.Heroes.Values.First(h => h.Name == switched.HeroName).Id;
                         SetUnit(_mySide, heroId, switched.HeroName, switched.MaxHp, switched.MaxHp, switched.MaxMp, switched.MaxMp);
@@ -730,6 +778,7 @@ public partial class Battle : Control
                         SetUnit(enemySide, heroId, switched.HeroName, switched.MaxHp, switched.MaxHp, switched.MaxMp, switched.MaxMp);
                         SetPortrait(_enemyPortrait, heroId);
                     }
+                    _fx.PlaySwitch(switchedSelf, oldPortraitTex);
                 }
                 break;
             case ActionSkippedEvent skipped:
@@ -739,11 +788,14 @@ public partial class Battle : Control
             {
                 if (live)
                 {
-                    var unit = _units[buff.Side.ToString()];
+                    string buffSide = buff.Side.ToString();
+                    var unit = _units[buffSide];
                     // 服务器 BuffAppliedEvent.Stacks 已是累计后的总层数，直接覆盖而非累加
                     unit.Buffs[buff.BuffId] = buff.Stacks;
                     unit.BuffDurations[buff.BuffId] = buff.DurationRounds;
                     _buffVersion++;
+                    _fx.PlayStatusPopup(buffSide == _mySide, ResolveBuffIconTexture(buff.BuffId),
+                        BuildBuffTooltip(buffSide, buff.BuffId, buff.Stacks, unit));
                 }
                 AppendLog($"{SideName(buff.Side)}获得【{buff.BuffName}】", "gold");
                 break;
@@ -1037,17 +1089,22 @@ public partial class Battle : Control
         foreach (var (itemId, count) in _box.OrderBy(kv => kv.Key))
         {
             var def = _catalog.GetItem(itemId);
-            string action = def.Kind == ItemKind.Consumable ? "使用" : "穿戴";
+            bool consumable = def.Kind == ItemKind.Consumable;
             var button = new Button
             {
-                Text = $"[{action}] {def.Name} ×{count}",
-                CustomMinimumSize = new Vector2(0, 40),
+                Text = consumable ? $"[使用] {def.Name} ×{count}" : "",
+                CustomMinimumSize = consumable ? new Vector2(0, 40) : new Vector2(64, 52),
                 Alignment = HorizontalAlignment.Left,
-                TooltipText = UiHelpers.ItemTooltip(def, count),
+                TooltipText = consumable
+                    ? UiHelpers.ItemTooltip(def, count)
+                    : UiHelpers.Wrap($"{def.Name}（点击穿戴）\n{def.Describe}"),
             };
             string iconPath = Net.ItemIcon(itemId);
-            if (ResourceLoader.Exists(iconPath))
+            if (!string.IsNullOrEmpty(iconPath) && ResourceLoader.Exists(iconPath))
+            {
                 button.Icon = GD.Load<Texture2D>(iconPath);
+                if (!consumable) button.AddThemeConstantOverride("icon_max_width", 42);
+            }
             button.Pressed += () => _ = UseBoxItemAsync(itemId);
             _items.AddChild(button);
         }
@@ -1060,14 +1117,16 @@ public partial class Battle : Control
                 var def = _catalog.GetItem(id);
                 var button = new Button
                 {
-                    Text = $"[脱下{slot}槽] {def.Name}",
-                    CustomMinimumSize = new Vector2(0, 36),
-                    Alignment = HorizontalAlignment.Left,
-                    TooltipText = "脱下该装备放回道具盒（仅行动阶段可操作）",
+                    Text = "",
+                    CustomMinimumSize = new Vector2(64, 48),
+                    TooltipText = UiHelpers.Wrap($"已穿戴 · {slot} 槽\n{def.Name}（点击脱下）\n{def.Describe}"),
                 };
                 string iconPath = Net.ItemIcon(id);
-                if (ResourceLoader.Exists(iconPath))
+                if (!string.IsNullOrEmpty(iconPath) && ResourceLoader.Exists(iconPath))
+                {
                     button.Icon = GD.Load<Texture2D>(iconPath);
+                    button.AddThemeConstantOverride("icon_max_width", 42);
+                }
                 string slotName = slot;
                 button.Pressed += () => _ = SendCommand("Equip", slotName, 0);
                 _items.AddChild(button);
@@ -1268,16 +1327,10 @@ public partial class Battle : Control
             var unit = _units[side];
             foreach (var (buffId, stacks) in unit.Buffs.OrderBy(kv => kv.Key, StringComparer.Ordinal))
             {
-                var def = _catalog.GetBuff(buffId);
-                string iconPath = Net.BuffIcon(buffId);
-                string duration = BuffDurationText(side, buffId, stacks, unit);
-                string text = $"【{def.Name}】{(stacks > 1 ? $"×{stacks}" : "")}\n{duration}\n{def.Desc}";
-                var skill = _catalog.Skills.Values.FirstOrDefault(s => s.Name == def.Name);
-                if (skill is not null)
-                    text += $"\n\n技能说明：{skill.Describe}";
-                string tooltip = UiHelpers.Wrap(text);
-
-                if (ResourceLoader.Exists(iconPath))
+                // 图标规则：状态自带图标优先；否则使用对应技能图标；tooltip 保留完整说明，不再用名字文字当图标
+                string iconPath = ResolveBuffIconPath(buffId);
+                string tooltip = BuildBuffTooltip(side, buffId, stacks, unit);
+                if (!string.IsNullOrEmpty(iconPath) && ResourceLoader.Exists(iconPath))
                 {
                     var rect = new TextureRect
                     {
@@ -1292,10 +1345,10 @@ public partial class Battle : Control
                 }
                 else
                 {
-                    // 无图标回退：显示技能/状态首两字，同样支持悬停看完整说明
+                    // 图标完全缺失时的最后兜底：仅符号占位（不显示技能名/状态名），悬停仍有完整说明
                     var label = new Label
                     {
-                        Text = def.Name[..Math.Min(2, def.Name.Length)],
+                        Text = "◆",
                         CustomMinimumSize = new Vector2(28, 28),
                         HorizontalAlignment = HorizontalAlignment.Center,
                         VerticalAlignment = VerticalAlignment.Center,
@@ -1306,6 +1359,61 @@ public partial class Battle : Control
                 }
             }
         }
+    }
+
+    /// <summary>Buff 图标路径：状态图标优先，缺失时回退为同名技能图标。</summary>
+    private string ResolveBuffIconPath(string buffId)
+    {
+        string path = Net.BuffIcon(buffId);
+        if (!string.IsNullOrEmpty(path) && ResourceLoader.Exists(path)) return path;
+        var def = _catalog.GetBuff(buffId);
+        var skill = _catalog.Skills.Values.FirstOrDefault(s => s.Name == def.Name);
+        if (skill is not null)
+        {
+            var hero = _catalog.Heroes.Values.FirstOrDefault(h => h.Name == skill.Hero);
+            if (hero is not null)
+            {
+                foreach (var slot in new[] { SkillSlot.Q, SkillSlot.W, SkillSlot.E, SkillSlot.R })
+                {
+                    var s = _catalog.GetSkill(hero, slot);
+                    if (s is null || s.Id != skill.Id) continue;
+                    string skillPath = Net.SkillIcon(hero.Id, slot);
+                    if (ResourceLoader.Exists(skillPath)) return skillPath;
+                }
+            }
+        }
+        return "";
+    }
+
+    private Texture2D? ResolveBuffIconTexture(string buffId)
+    {
+        string path = ResolveBuffIconPath(buffId);
+        return !string.IsNullOrEmpty(path) && ResourceLoader.Exists(path) ? GD.Load<Texture2D>(path) : null;
+    }
+
+    private Texture2D? ResolveSkillIconTexture(int heroId, int skillId)
+    {
+        if (heroId == 0) return null;
+        var hero = _catalog.GetHero(heroId);
+        foreach (var slot in new[] { SkillSlot.Q, SkillSlot.W, SkillSlot.E, SkillSlot.R })
+        {
+            var s = _catalog.GetSkill(hero, slot);
+            if (s is null || s.Id != skillId) continue;
+            string path = Net.SkillIcon(heroId, slot);
+            if (ResourceLoader.Exists(path)) return GD.Load<Texture2D>(path);
+        }
+        return null;
+    }
+
+    private string BuildBuffTooltip(string side, string buffId, int stacks, Unit unit)
+    {
+        var def = _catalog.GetBuff(buffId);
+        string duration = BuffDurationText(side, buffId, stacks, unit);
+        string text = $"【{def.Name}】{(stacks > 1 ? $"×{stacks}" : "")}\n{duration}\n{def.Desc}";
+        var skill = _catalog.Skills.Values.FirstOrDefault(s => s.Name == def.Name);
+        if (skill is not null)
+            text += $"\n\n技能说明：{skill.Describe}";
+        return UiHelpers.Wrap(text);
     }
 
     /// <summary>
@@ -1362,24 +1470,12 @@ public partial class Battle : Control
         _selfName.Text = $"我方：{mine.Name}";
         _selfHp.MaxValue = Math.Max(1, mine.MaxHp);
         _selfHp.Value = mine.Hp;
-        _selfHpText.Text = $"{mine.Hp} / {mine.MaxHp}";
         _selfMp.MaxValue = Math.Max(1, mine.MaxMp);
         _selfMp.Value = mine.Mp;
-        _selfMpText.Text = $"{mine.Mp} / {mine.MaxMp}";
         _selfPortrait.TooltipText = DynamicHeroTooltip(_mySide);
         _enemyPortrait.TooltipText = DynamicHeroTooltip(_mySide == "A" ? "B" : "A");
-
-        var selfMeta = new List<string> { $"金币 {mine.Gold}" };
-        var equip = new List<string>();
-        foreach (var (slot, id) in _equipmentBySide[_mySide])
-        {
-            if (id is { } itemId)
-                equip.Add($"{slot}:{_catalog.GetItem(itemId).Name}");
-        }
-        selfMeta.Add(equip.Count > 0 ? $"装备 {string.Join(" ", equip)}" : "无装备");
-        if (mine.Status != CombatStatus.None)
-            selfMeta.Add($"状态：{StatusText(mine.Status)}");
-        _selfMeta.Text = string.Join(" ｜ ", selfMeta);
+        SyncRollTargets(mine);
+        UpdateSelfEquipIcons();
 
         _enemyName.Text = $"对方：{enemy.Name}";
         _enemyHp.MaxValue = Math.Max(1, enemy.MaxHp);
@@ -1399,6 +1495,141 @@ public partial class Battle : Control
             RebuildBuffIcons();
             _buffIconsBuilt = true;
         }
+
+        bool battleLive = _currentPhase != BattlePhase.Ended;
+        _fx.SetHealth(true, mine.Hp, mine.MaxHp, battleLive && mine.Hp > 0);
+        _fx.SetHealth(false, enemy.Hp, enemy.MaxHp, battleLive && enemy.Hp > 0);
+    }
+
+    // ==================== 属性面板数值滚动 / 装备图标 ====================
+
+    private void SyncRollTargets(Unit mine)
+    {
+        _tHp = mine.Hp;
+        _tMaxHp = mine.MaxHp;
+        _tMp = mine.Mp;
+        _tMaxMp = mine.MaxMp;
+        _tAtk = mine.Attack;
+        _tDef = mine.Defense;
+        _tAdf = mine.MagicDefense;
+        _tMove = mine.ActionPower;
+        _tGold = mine.Gold;
+        if (!_rollInit)
+        {
+            _rHp = _tHp; _rMaxHp = _tMaxHp; _rMp = _tMp; _rMaxMp = _tMaxMp;
+            _rAtk = _tAtk; _rDef = _tDef; _rAdf = _tAdf; _rMove = _tMove; _rGold = _tGold;
+            _rollInit = true;
+        }
+        RefreshRolledLabels();
+    }
+
+    private void UpdateRollingDisplay(double delta)
+    {
+        if (!_rollInit) return;
+        bool changed = false;
+        changed |= MoveRoll(ref _rHp, _tHp, delta);
+        changed |= MoveRoll(ref _rMaxHp, _tMaxHp, delta);
+        changed |= MoveRoll(ref _rMp, _tMp, delta);
+        changed |= MoveRoll(ref _rMaxMp, _tMaxMp, delta);
+        changed |= MoveRoll(ref _rAtk, _tAtk, delta);
+        changed |= MoveRoll(ref _rDef, _tDef, delta);
+        changed |= MoveRoll(ref _rAdf, _tAdf, delta);
+        changed |= MoveRoll(ref _rMove, _tMove, delta);
+        changed |= MoveRoll(ref _rGold, _tGold, delta);
+        if (changed) RefreshRolledLabels();
+    }
+
+    private static bool MoveRoll(ref double current, double target, double delta)
+    {
+        if (Math.Abs(target - current) < 0.001)
+        {
+            if (current == target) return false;
+            current = target;
+            return true;
+        }
+        double speed = Math.Max(18.0, Math.Abs(target - current) * 9.0);
+        double step = speed * delta;
+        if (Math.Abs(target - current) <= step) current = target;
+        else current += Math.Sign(target - current) * step;
+        return true;
+    }
+
+    private static int RoundRoll(double v) => (int)Math.Round(v, MidpointRounding.AwayFromZero);
+
+    private void RefreshRolledLabels()
+    {
+        _selfHpText.Text = $"{RoundRoll(_rHp)} / {RoundRoll(_rMaxHp)}";
+        _selfMpText.Text = $"{RoundRoll(_rMp)} / {RoundRoll(_rMaxMp)}";
+        string meta = $"攻 {RoundRoll(_rAtk)} ｜ 护甲 {RoundRoll(_rDef)} ｜ 魔抗 {RoundRoll(_rAdf)} ｜ 行动 {RoundRoll(_rMove)} ｜ 金币 {RoundRoll(_rGold)}";
+        var status = _units[_mySide].Status;
+        if (status != CombatStatus.None) meta += $" ｜ 状态：{StatusText(status)}";
+        _selfMeta.Text = meta;
+    }
+
+    /// <summary>自身装备栏：用图标显示已穿戴装备（带 tooltip），新增装备时图标脉冲高亮。</summary>
+    private void UpdateSelfEquipIcons()
+    {
+        var sideEquip = _equipmentBySide[_mySide];
+        string sig = $"{sideEquip.GetValueOrDefault("Z")?.ToString() ?? "-"}, {sideEquip.GetValueOrDefault("X")?.ToString() ?? "-"}";
+        if (_equipIconsBuilt && sig == _equipSig) return;
+        string oldZ = "-", oldX = "-";
+        if (_equipIconsBuilt)
+        {
+            var oldParts = _equipSig.Split(',');
+            if (oldParts.Length == 2)
+            {
+                oldZ = oldParts[0].Trim();
+                oldX = oldParts[1].Trim();
+            }
+        }
+        bool initial = !_equipIconsBuilt;
+        _equipSig = sig;
+        _equipIconsBuilt = true;
+        foreach (var child in _selfEquip.GetChildren())
+            child.QueueFree();
+
+        foreach (var slot in new[] { "Z", "X" })
+        {
+            if (sideEquip.GetValueOrDefault(slot) is not int itemId) continue;
+            var def = _catalog.GetItem(itemId);
+            var rect = new TextureRect
+            {
+                CustomMinimumSize = new Vector2(30, 30),
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                MouseFilter = Control.MouseFilterEnum.Stop,
+                TooltipText = UiHelpers.Wrap($"{slot} 槽 · {def.Name}\n{def.Describe}"),
+            };
+            string iconPath = Net.ItemIcon(itemId);
+            if (!string.IsNullOrEmpty(iconPath) && ResourceLoader.Exists(iconPath))
+                rect.Texture = GD.Load<Texture2D>(iconPath);
+            else
+                rect.AddChild(new Label { Text = "◆", HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center });
+            _selfEquip.AddChild(rect);
+            string oldForSlot = slot == "Z" ? oldZ : oldX;
+            if (!initial && oldForSlot != itemId.ToString())
+                PulseEquipIcon(rect);
+        }
+    }
+
+    private void PulseEquipIcon(Control icon)
+    {
+        icon.PivotOffset = new Vector2(15, 15);
+        icon.Scale = new Vector2(1.45f, 1.45f);
+        icon.Modulate = new Color(1f, 0.9f, 0.5f, 1f);
+        var tween = CreateTween();
+        tween.SetParallel(true);
+        tween.TweenProperty(icon, "scale", Vector2.One, 0.34).SetTrans(Tween.TransitionType.Back).SetEase(Tween.EaseType.Out);
+        tween.TweenProperty(icon, "modulate", Colors.White, 0.46);
+    }
+
+    /// <summary>道具/装备飞行起点：道具盒面板打开取面板中心，否则取道具盒按钮中心（转换为特效层坐标）。</summary>
+    private Vector2 ItemFlyOrigin()
+    {
+        Vector2 global = _itemBoxPanel.Visible
+            ? _itemBoxPanel.GetGlobalRect().GetCenter()
+            : _itemBoxBtn.GetGlobalRect().GetCenter();
+        return global - _fx.GetGlobalRect().Position;
     }
 
     private static string StatusText(CombatStatus status)

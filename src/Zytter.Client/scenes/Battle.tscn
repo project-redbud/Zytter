@@ -186,6 +186,11 @@ autowrap_mode = 2
 theme_override_colors/font_color = Color(0.5, 0.42, 0.52, 1)
 theme_override_font_sizes/font_size = 13
 
+[node name="SelfEquip" type="HBoxContainer" parent="Root/Center/SelfPanel/SelfBox"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
 [node name="SelfBuffs" type="HBoxContainer" parent="Root/Center/SelfPanel/SelfBox"]
 unique_name_in_owner = true
 layout_mode = 2
