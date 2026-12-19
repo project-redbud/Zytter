@@ -313,6 +313,8 @@ public sealed class BattleSession
         bool anyLimited = PlayerA.Current?.Status.Has(CombatStatus.Limited) == true
                        || PlayerB.Current?.Status.Has(CombatStatus.Limited) == true;
         SetPhase(BattlePhase.Prepare, anyLimited ? Config.PrepareLimitedSeconds : Config.PrepareSeconds);
+        // 回合开始（含第一回合）立刻广播权威属性：避免面板/普攻文本沿用旧值直到回合结束
+        EmitBothStatsSync();
     }
 
     private void OpenShop()
@@ -334,7 +336,10 @@ public sealed class BattleSession
                 ApplyGrowth(player);
         }
         if (growThisRound)
+        {
             GrowthLevel++;
+            EmitBothStatsSync(); // 成长加生命上限/物减后立即刷新面板
+        }
         SetPhase(BattlePhase.Shop, NextRound < Config.InitialRoundLimit ? Config.ShopSeconds : Config.ShopOvertimeSeconds);
     }
 
@@ -453,6 +458,7 @@ public sealed class BattleSession
             ClearExpiredControls();
             ExpireLiberationStacks();
             AnnounceAndScheduleDeadHeroes();
+            EmitBothStatsSync(); // 灼烧/沙漏/状态到期/解放层数到期等后机制结算后立即刷新
         }
 
         // 3. 阵亡延迟到点 → 换人上场或判定终局（让对方有充分时间看到阵亡信息）
@@ -479,6 +485,7 @@ public sealed class BattleSession
             return;
         }
         ExecuteAction(side, _pendingActions.GetValueOrDefault(side) ?? new SkipAction());
+        EmitBothStatsSync(); // 技能/Buff/状态施加后立即刷新双方属性面板
     }
 
     private int PriorityOf(BattleSide side)
@@ -903,6 +910,7 @@ public sealed class BattleSession
     /// 并登记 DeathReviveDelaySeconds 秒后再换人或判定终局，让客户端充分展示阵亡。</summary>
     private void AnnounceAndScheduleDeadHeroes()
     {
+        bool announced = false;
         foreach (var side in new[] { BattleSide.A, BattleSide.B })
         {
             var combatant = Player(side).Current;
@@ -911,7 +919,10 @@ public sealed class BattleSession
 
             AnnounceHeroDeath(side);
             _deathDueAt[side] = _resolveElapsed + Config.DeathReviveDelaySeconds;
+            announced = true;
         }
+        // 阵亡时装备自动脱下回盒 → 立即刷新有效属性
+        if (announced) EmitBothStatsSync();
     }
 
     private void AnnounceHeroDeath(BattleSide side)
@@ -1119,6 +1130,9 @@ public sealed class BattleSession
             default:
                 throw new RuleViolationException("unknown_command");
         }
+
+        // 任意合法命令（装备/脱装/商店/结晶之力/复苏等）都可能立刻改变有效属性 → 立即同步双方面板
+        EmitBothStatsSync();
     }
 
     /// <summary>该方是否已在当前行动阶段锁定行动。供服务器侧 AI 驱动使用。</summary>
@@ -1399,7 +1413,7 @@ public sealed class BattleSession
         Emit(new ItemLostEvent(NextSeq(), side, itemId, def.Name, reason));
     }
 
-    /// <summary>广播一侧当前英雄的权威数值（回合结束同步，含有效战斗属性）。</summary>
+    /// <summary>广播一侧当前英雄的权威数值（含有效战斗属性）。</summary>
     private void EmitHeroStatsSync(BattleSide side)
     {
         var combatant = Player(side).Current;
@@ -1411,6 +1425,14 @@ public sealed class BattleSession
             Rules.StatsResolver.Defense(this, combatant),
             Rules.StatsResolver.MagicDefense(this, combatant),
             Rules.StatsResolver.ActionPower(this, combatant)));
+    }
+
+    /// <summary>立即向双方广播权威有效属性：装备/结晶/技能与状态变化后即时刷新客户端面板。</summary>
+    private void EmitBothStatsSync()
+    {
+        if (IsFinished) return;
+        EmitHeroStatsSync(BattleSide.A);
+        EmitHeroStatsSync(BattleSide.B);
     }
 
     /// <summary>广播技能状态信息（洁净点/魔王怒概率/神谕规则等，供客户端 tooltip 展示）。</summary>

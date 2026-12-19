@@ -80,6 +80,8 @@ public partial class Battle : Control
         public readonly Dictionary<string, int> Buffs = new(); // buffId → 层数
         public readonly Dictionary<string, int> BuffDurations = new(); // buffId → 剩余回合（-1=永久）
         public CombatStatus Status = CombatStatus.None;
+        public bool CrystalActive;
+        public int CrystalBranch;
     }
 
     private readonly Dictionary<string, Unit> _units = new() { ["A"] = new Unit(), ["B"] = new Unit() };
@@ -448,6 +450,8 @@ public partial class Battle : Control
             unit.Buffs.Clear();
             unit.BuffDurations.Clear();
             unit.Status = CombatStatus.None;
+            unit.CrystalActive = false;
+            unit.CrystalBranch = 0;
             _buffVersion++;
             // 初始/换人先用英雄基础属性打底，权威 HeroStatsSyncEvent 到达后再覆盖校正
             if (heroId != 0 && _catalog.Heroes.ContainsKey(heroId))
@@ -467,6 +471,8 @@ public partial class Battle : Control
     {
         var heroId = _units[_mySide].HeroId;
         if (heroId == 0) return;
+        var owner = _units[_mySide];
+        int magicBonus = CrystalSkillText.MagicBonus(owner.CrystalBranch, owner.CrystalActive && owner.Buffs.ContainsKey("slaughter_wind"));
 
         foreach (var (slot, button) in new[]
                  {
@@ -480,7 +486,7 @@ public partial class Battle : Control
                 continue;
             }
             button.Visible = true;
-            button.TooltipText = UiHelpers.SkillTooltip(skill);
+            button.TooltipText = CrystalSkillText.Tooltip(heroId, owner.CrystalBranch, owner.CrystalActive, slot, skill, magicBonus);
             string iconPath = Net.SkillIcon(heroId, slot);
             if (ResourceLoader.Exists(iconPath))
             {
@@ -877,8 +883,19 @@ public partial class Battle : Control
                 break;
             case CrystalChosenEvent chosen:
                 AppendLog($"{SideName(chosen.Side)}选择了结晶分支 {chosen.Branch}", "gold");
-                if (live && chosen.Side.ToString() == _mySide)
-                    _crystalPanel.Visible = false; // 选择后立即关闭弹窗
+                if (live)
+                {
+                    var chosenSide = chosen.Side.ToString();
+                    var crystalUnit = _units[chosenSide];
+                    crystalUnit.CrystalActive = true;
+                    crystalUnit.CrystalBranch = chosen.Branch;
+                    if (chosenSide == _mySide)
+                    {
+                        _crystalPanel.Visible = false; // 选择后立即关闭弹窗
+                        ReconfigureSkillButtons();     // 技能文本立即切换为结晶之力版本
+                        UpdateSkillTooltips();
+                    }
+                }
                 break;
             case PauseStateChangedEvent pause:
                 AppendLog(pause.Paused ? $"⏸ {SideName(pause.Side)}发起了暂停" : "▶ 暂停解除");
@@ -938,12 +955,16 @@ public partial class Battle : Control
     {
         if (!_inActionPhase || _actionLocked) return;
         var heroId = _units[_mySide].HeroId;
+        var me = _units[_mySide];
         var skill = _catalog.GetSkill(_catalog.GetHero(heroId), slot);
         if (skill is null) return;
+        int mpCost = me.CrystalActive ? CrystalSkillText.MpCost(heroId, me.CrystalBranch, slot, skill) : skill.Mp;
+        int magicBonus = CrystalSkillText.MagicBonus(me.CrystalBranch, me.CrystalActive && me.Buffs.ContainsKey("slaughter_wind"));
+        string skillDesc = me.CrystalActive ? CrystalSkillText.Describe(heroId, me.CrystalBranch, slot, skill, magicBonus) : skill.Describe;
 
-        if (_units[_mySide].Mp < skill.Mp)
+        if (me.Mp < mpCost)
         {
-            _selection.Text = $"魔法不足：{skill.Name} 需要 {skill.Mp} 点魔法（当前 {_units[_mySide].Mp}）";
+            _selection.Text = $"魔法不足：{skill.Name} 需要 {mpCost} 点魔法（当前 {me.Mp}）";
             AppendLog($"魔法不足，无法释放【{skill.Name}】。", "red");
             return;
         }
@@ -952,7 +973,7 @@ public partial class Battle : Control
         if (heroId == 3 && slot == SkillSlot.W)
         {
             var q = _catalog.GetSkill(_catalog.GetHero(heroId), SkillSlot.Q);
-            if (q is not null && _units[_mySide].Mp >= skill.Mp + q.Mp)
+            if (q is not null && me.Mp >= mpCost + q.Mp)
             {
                 _chainQPanel.Visible = true;
                 return;
@@ -960,7 +981,7 @@ public partial class Battle : Control
         }
 
         _pendingAction = new ActionDto("skill", slot.ToString());
-        _selection.Text = $"已选择【{slot}】{skill.Name}（耗蓝 {skill.Mp}）：{skill.Describe.Replace('\n', ' ')} — 点【确定】提交";
+        _selection.Text = $"已选择【{slot}】{skill.Name}（耗蓝 {mpCost}）：{skillDesc.Replace('\n', ' ')} — 点【确定】提交";
     }
 
     private void OnAttackPressed()
@@ -1267,11 +1288,26 @@ public partial class Battle : Control
             $"（可被闪现闪避；受鹰角弓/坚韧者之盾/予恋之花/物减影响）";
     }
 
-    /// <summary>技能 tooltip 追加实时状态：谢悠涵洁净点 / 刘晓释魔王怒概率。</summary>
+    /// <summary>技能 tooltip 追加实时状态：全部技能刷新结晶之力/魔法消耗版本，并叠加谢悠涵洁净点 / 刘晓释魔王怒概率。</summary>
     private void UpdateSkillTooltips()
     {
-        var heroId = _units[_mySide].HeroId;
+        var me = _units[_mySide];
+        var heroId = me.HeroId;
         var info = _skillInfo[_mySide];
+        int magicBonus = CrystalSkillText.MagicBonus(me.CrystalBranch, me.CrystalActive && me.Buffs.ContainsKey("slaughter_wind"));
+
+        if (heroId != 0)
+        {
+            foreach (var (slot, button) in new[]
+                     {
+                         (SkillSlot.Q, _q), (SkillSlot.W, _w), (SkillSlot.E, _e), (SkillSlot.R, _r),
+                     })
+            {
+                var skill = _catalog.GetSkill(_catalog.GetHero(heroId), slot);
+                if (skill is not null)
+                    button.TooltipText = CrystalSkillText.Tooltip(heroId, me.CrystalBranch, me.CrystalActive, slot, skill, magicBonus);
+            }
+        }
 
         if (heroId == 7) // 谢悠涵：Q 显示当前洁净点
         {
@@ -1493,6 +1529,14 @@ public partial class Battle : Control
         }
         parts.Add(worn.Count > 0 ? $"装备：{string.Join("、", worn)}" : "装备：无");
 
+        if (unit.CrystalActive)
+        {
+            var crystalTexts = CrystalBranchTexts(unit.HeroId);
+            string crystalText = unit.CrystalBranch >= 1 && unit.CrystalBranch <= crystalTexts.Length
+                ? crystalTexts[unit.CrystalBranch - 1]
+                : $"分支 {unit.CrystalBranch}";
+            parts.Add($"结晶之力：{crystalText}");
+        }
         if (unit.Buffs.Count > 0)
             parts.Add($"Buff：{string.Join("、", unit.Buffs.Keys.Select(id => _catalog.GetBuff(id).Name))}");
         if (unit.Status != CombatStatus.None)
@@ -1505,6 +1549,10 @@ public partial class Battle : Control
         var mine = _units[_mySide];
         string enemySide = _mySide == "A" ? "B" : "A";
         var enemy = _units[enemySide];
+
+        // 每次事件处理后立即刷新普攻/技能动态提示（修复第一回合开始前攻击力文本未刷新）
+        UpdateAttackTooltip();
+        UpdateSkillTooltips();
 
         _selfName.Text = $"我方：{mine.Name}";
         _selfHp.MaxValue = Math.Max(1, mine.MaxHp);
