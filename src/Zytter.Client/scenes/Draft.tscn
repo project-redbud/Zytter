@@ -159,6 +159,14 @@ disabled = true
 text = "确 定"
 tooltip_text = "确认选择该英雄并提交（禁用/选用）"
 
+[node name="SkipBan" type="Button" parent="Root/Content/PreviewPanel/PreviewBox"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 2
+disabled = true
+text = "跳过禁用（不禁）"
+tooltip_text = "本次禁用弃权，不禁用任何英雄（双方各两次禁用，每次禁用只能跳过 1 次）"
+
 [node name="OrderBox" type="VBoxContainer" parent="Root"]
 unique_name_in_owner = true
 visible = false

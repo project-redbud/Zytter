@@ -34,8 +34,10 @@ public partial class Draft : Control
     private Label _previewStats = null!;
     private RichTextLabel _previewSkills = null!;
     private Button _confirmHero = null!;
+    private Button _skipBan = null!;
     private int _selectedHeroId;
     private bool _acting; // 提交禁用/选用请求期间防重复点击
+    private bool _skipUsedThisTurn; // 本次禁用已使用「跳过」：每次禁用只允许跳过 1 次
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<DraftEvent> _pending = new();
     private readonly GameDataCatalog _catalog = GameDataCatalog.LoadDefault();
@@ -71,9 +73,11 @@ public partial class Draft : Control
         _previewStats = GetNode<Label>("%PreviewStats");
         _previewSkills = GetNode<RichTextLabel>("%PreviewSkills");
         _confirmHero = GetNode<Button>("%ConfirmHero");
+        _skipBan = GetNode<Button>("%SkipBan");
 
         _confirmOrder.Pressed += () => _ = SubmitOrderAsync();
         _confirmHero.Pressed += OnConfirmHero;
+        _skipBan.Pressed += OnSkipBanPressed;
         ResetPreview();
         Net.Instance.PlayDraftBgm();
         _ = JoinDraftAsync();
@@ -157,13 +161,18 @@ public partial class Draft : Control
                 _orderingPhase = false;
                 _myTurn = step.Side == _mySide;
                 _stepRemaining = step.TimeoutSeconds;
+                _skipUsedThisTurn = false; // 新的一次禁用/选用步骤：跳过资格重置（每次禁用最多跳过 1 次）
                 string who = _myTurn ? "你" : "对方";
                 string action = step.Kind == "ban" ? "禁用" : "选用";
                 AppendStatus($"轮到{who}{action}一名英雄");
                 _confirmOrder.Visible = false;
                 _orderBox.Visible = false;
                 _content.Visible = true;
-                _hint.Text = "点击候选英雄查看大图与属性技能，再点右侧【确定】提交：禁用阶段 = 禁掉该英雄；选用阶段 = 选其出战";
+                _skipBan.Visible = _myTurn && step.Kind == "ban";
+                _skipBan.Disabled = !_skipBan.Visible;
+                _hint.Text = step.Kind == "ban" && _myTurn
+                    ? "点击候选英雄查看大图与属性技能，再点右侧【确定】禁用；不想禁用可点【跳过禁用（不禁）】"
+                    : "点击候选英雄查看大图与属性技能，再点右侧【确定】提交：禁用阶段 = 禁掉该英雄；选用阶段 = 选其出战";
                 ResetPreview();
                 if (Net.Instance.IsBot && _myTurn)
                     _ = BotActAsync(step.Kind);
@@ -186,6 +195,8 @@ public partial class Draft : Control
             case DraftOrderPhaseEvent order:
                 _orderingPhase = true;
                 _myTurn = true;
+                _skipBan.Visible = false;
+                _skipBan.Disabled = true;
                 _stepRemaining = order.TimeoutSeconds;
                 AppendStatus("排序阶段：用下拉框决定出场顺序（1 号最先上场）");
                 _content.Visible = false; // 排序阶段隐藏候选池/预览，避免上下挤压
@@ -203,6 +214,8 @@ public partial class Draft : Control
                 if (_completed) return; // 防重复事件（重放/双发）
                 _completed = true;
                 _stepRemaining = 0;
+                _skipBan.Visible = false;
+                _skipBan.Disabled = true;
                 ResetPreview();
                 if (completed.RosterA.Length == 0)
                 {
@@ -433,7 +446,22 @@ public partial class Draft : Control
         _selectedHeroId = 0;
         _acting = true;
         _confirmHero.Disabled = true;
+        _skipBan.Disabled = true;
         _ = ActAsync(_currentKind, heroId);
+    }
+
+    /// <summary>快速跳过本次禁用（表示不禁）：仅在己方禁用回合可用，每次禁用只允许跳过 1 次。</summary>
+    private void OnSkipBanPressed()
+    {
+        if (_currentKind != "ban" || _orderingPhase || !_myTurn || _completed || _acting || _skipUsedThisTurn)
+            return;
+        _skipUsedThisTurn = true;
+        _acting = true;
+        _skipBan.Disabled = true;
+        _confirmHero.Disabled = true;
+        ResetPreview();
+        AppendStatus("已跳过本次禁用（不禁英雄）");
+        _ = ActAsync("ban", 0);
     }
 
     /// <summary>清空预览与选择（轮次切换、进入排序/结束时调用）。</summary>
@@ -481,10 +509,19 @@ public partial class Draft : Control
                 await Net.Instance.Lobby!.InvokeAsync("DraftPick", Net.Instance.RoomId, Net.Instance.Token, heroId);
             _myTurn = false;
             _confirmHero.Disabled = true;
+            _skipBan.Disabled = true;
+            _skipBan.Visible = false;
         }
         catch (Exception ex)
         {
             AppendStatus($"操作被拒绝：{ex.Message}");
+            // 请求被拒且仍轮到己方禁用时，恢复跳过按钮以便重试（本回合尚未成功跳过）
+            if (_myTurn && _currentKind == "ban" && !_completed)
+            {
+                _skipUsedThisTurn = false;
+                _skipBan.Visible = true;
+                _skipBan.Disabled = false;
+            }
         }
         finally
         {

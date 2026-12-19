@@ -108,6 +108,35 @@ public class DraftSessionTests
     }
 
     [Fact]
+    public void BanCanSkipOnceEachBanTurn()
+    {
+        var session = Create();
+        session.Start();
+        session.Tick(5);
+
+        // 每次禁用可跳过 1 次（Ban 0 = 不禁）；跳过后立即进入下一次禁用
+        session.Ban("A", 0);
+        Assert.Equal(new[] { 0 }, session.BansA);
+        Assert.Equal(1, session.StepIndex);
+
+        // 同一次禁用重复跳过被拒绝（已轮到 B 方）
+        Assert.Throws<RuleViolationException>(() => session.Ban("A", 0));
+
+        // 双方各两次禁用均可分别跳过，不禁任何英雄，候选池保持不变
+        session.Ban("B", 0);
+        session.Ban("A", 0);
+        session.Ban("B", 0);
+        Assert.Equal(new[] { 0, 0 }, session.BansA);
+        Assert.Equal(new[] { 0, 0 }, session.BansB);
+        Assert.Equal(12, session.AvailableHeroes.Count);
+
+        // 过渡后正常进入选用阶段
+        session.Tick(2);
+        session.Pick("A", 1);
+        Assert.Equal(new[] { 1 }, session.PicksA);
+    }
+
+    [Fact]
     public void OrderTimeoutAutoOrdersByPickSequence()
     {
         var session = Create();
