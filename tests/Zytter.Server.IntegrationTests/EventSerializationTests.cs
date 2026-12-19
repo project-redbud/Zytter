@@ -19,6 +19,7 @@ public class EventSerializationTests
         {
             new BattleStartedEvent(1, 35),
             new RoundLimitChangedEvent(2, 40),
+            new LuckRollEvent(9, BattleSide.A, "魔王怒", 42, 10, false, 100),
             new PhaseChangedEvent(2, BattlePhase.Action, 30),
             new RoundStartedEvent(3, 1, 35),
             new DamageDealtEvent(4, BattleSide.A, 1, 5, DamageType.Physical),

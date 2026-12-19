@@ -65,6 +65,8 @@ public partial class Net : Node
     private string? _pendingLoopMode; // 待切曲目：当前 BGM 播完后再切换（不中途掐歌）
     private bool _mainTrackToggle;
     private int _fightTrack; // 0=fight1 1=fight2 2=fight3
+    private readonly List<int> _fightQueue = new(); // 本组剩余待播战斗曲目（整组洗牌后依次播完）
+    private bool _fightHasPlayed; // 是否已播过战斗曲（用于跨组排除上一首）
 
     public override void _Ready()
     {
@@ -168,12 +170,37 @@ public partial class Net : Node
         PlayBgmFile("heroselect");
     }
 
-    /// <summary>战斗 BGM：随机 fight1/2/3 起手，结束后按原版概率轮换（不按顺序、可随机重复）。</summary>
+    /// <summary>战斗 BGM：一组 fight1/2/3 随机排列依次播完（组内不重复），整组放完后再洗牌下一组。</summary>
     public void PlayBattleBgm()
     {
         _pendingLoopMode = null;
         _bgmMode = "battle";
-        _fightTrack = GD.RandRange(0, 2);
+        _fightQueue.Clear();
+        _fightHasPlayed = false;
+        PlayNextFightTrack();
+    }
+
+    /// <summary>
+    /// 播放下一首战斗曲。一组 = fight1/2/3 的随机完整排列（组内每曲恰好播一次）；
+    /// 一组播完后重新洗牌，且新组首曲不与刚放完的曲目相同（跨组也不连播同一首）。
+    /// </summary>
+    private void PlayNextFightTrack()
+    {
+        if (_fightQueue.Count == 0)
+        {
+            var pool = new List<int> { 0, 1, 2 };
+            for (int i = pool.Count - 1; i > 0; i--)
+            {
+                int j = GD.RandRange(0, i);
+                (pool[i], pool[j]) = (pool[j], pool[i]);
+            }
+            if (_fightHasPlayed && pool[0] == _fightTrack)
+                (pool[0], pool[1]) = (pool[1], pool[0]);
+            _fightQueue.AddRange(pool);
+        }
+        _fightTrack = _fightQueue[0];
+        _fightQueue.RemoveAt(0);
+        _fightHasPlayed = true;
         PlayBgmFile(FightFileName(_fightTrack));
     }
 
@@ -221,18 +248,8 @@ public partial class Net : Node
                 break;
 
             case "battle":
-                // 原版轮换规则（BGM.java case 3/4/5）：
-                // fight1：2/3 概率切 fight2，1/3 切 fight3（不重复 fight1）
-                // fight2：1/3 切 fight1，1/3 重复 fight2，1/3 切 fight3
-                // fight3：1/3 切 fight1，1/3 切 fight2，1/3 重复 fight3
-                int b = GD.RandRange(0, 2);
-                _fightTrack = _fightTrack switch
-                {
-                    0 => b == 2 ? 2 : 1,
-                    1 => b,
-                    _ => b == 2 ? 2 : b,
-                };
-                PlayBgmFile(FightFileName(_fightTrack));
+                // 按开局洗好的整组随机序列播下一首，一整组（fight1/2/3 各一次）放完才重新随机
+                PlayNextFightTrack();
                 break;
 
             default:

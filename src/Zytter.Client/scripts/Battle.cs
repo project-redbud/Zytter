@@ -349,7 +349,10 @@ public partial class Battle : Control
     {
         string who = roll.Side.ToString() == _mySide ? "我方" : "对方";
         string result = roll.Success ? "✔ 成功" : "✘ 失败";
-        _luckBanner.Text = $"【{who}】{roll.SkillName} 幸运数字判定\n掷出 {roll.Rolled} / 阈值 {roll.Threshold} → {result}";
+        string rollText = roll.Sides >= 100
+            ? $"掷出 {roll.Rolled}（0~99）/ 概率 {roll.Threshold}%"
+            : $"掷出 {roll.Rolled} / 阈值 {roll.Threshold}";
+        _luckBanner.Text = $"【{who}】{roll.SkillName} 幸运数字判定\n{rollText} → {result}";
         _luckBanner.Visible = true;
         _luckBannerRemaining = 2.5;
     }
@@ -717,7 +720,10 @@ public partial class Battle : Control
             case LuckRollEvent roll:
                 if (live)
                     ShowLuckBanner(roll);
-                AppendLog($"{SideName(roll.Side)}的【{roll.SkillName}】掷出 {roll.Rolled}（阈值 {roll.Threshold}）→ {(roll.Success ? "成功" : "失败")}", roll.Success ? "green" : "red");
+                string rollText = roll.Sides >= 100
+                    ? $"掷出 {roll.Rolled}（概率 {roll.Threshold}%）"
+                    : $"掷出 {roll.Rolled}（阈值 {roll.Threshold}）";
+                AppendLog($"{SideName(roll.Side)}的【{roll.SkillName}】{rollText}→ {(roll.Success ? "成功" : "失败")}", roll.Success ? "green" : "red");
                 break;
             case SkillInfoEvent info:
                 if (live)
@@ -732,7 +738,7 @@ public partial class Battle : Control
                             break;
                         case "kill_chance":
                             if (info.Side.ToString() == _mySide)
-                                AppendLog($"魔王怒秒杀概率：{info.Value * 10}%", "sky");
+                                AppendLog($"魔王怒秒杀概率：{info.Value}%", "sky");
                             UpdateSkillTooltips();
                             break;
                         case "oracle":
@@ -1267,7 +1273,7 @@ public partial class Battle : Control
         {
             var e = _catalog.GetSkill(_catalog.GetHero(2), SkillSlot.E);
             if (e is not null)
-                _e.TooltipText = UiHelpers.Wrap($"{e.Name}（魔法消耗 {e.Mp}）\n当前秒杀概率：{info.GetValueOrDefault("kill_chance", 3) * 10}%\n{e.Describe}");
+                _e.TooltipText = UiHelpers.Wrap($"{e.Name}（魔法消耗 {e.Mp}）\n当前秒杀概率：{info.GetValueOrDefault("kill_chance", 10)}%\n{e.Describe}");
         }
     }
 

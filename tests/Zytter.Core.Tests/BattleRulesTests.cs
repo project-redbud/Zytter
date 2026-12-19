@@ -1,6 +1,7 @@
 using Zytter.Core.Battle;
 using Zytter.Core.Common;
 using Zytter.Core.Rules;
+using Zytter.Core.Skills;
 
 namespace Zytter.Core.Tests;
 
@@ -301,8 +302,8 @@ public class SkillBehaviorTests
         var lxs = session.PlayerA.Current!;
         var target = session.PlayerB.Current!;
 
-        // 强制成功：kill_chance = 10 → 必杀
-        lxs.GetSkill(Data.SkillSlot.E)!.SetState("kill_chance", 10);
+        // 强制成功：kill_chance = 100（100 数字判定）→ 必杀
+        lxs.GetSkill(Data.SkillSlot.E)!.SetState("kill_chance", 100);
         lxs.Stats.AddMp(-3); // 消耗部分魔法
 
         var effect = session.SkillEffects.Get("lxs_e");
@@ -318,7 +319,51 @@ public class SkillBehaviorTests
 
         Assert.True(target.IsDead);
         Assert.Equal(lxs.Stats.MaxMp, lxs.Stats.Mp); // 回满蓝
-        Assert.Equal(8, lxs.GetSkill(Data.SkillSlot.E)!.GetState("kill_chance")); // 30%→(成功)-20%... 10-2
+        Assert.Equal(10, lxs.GetSkill(Data.SkillSlot.E)!.GetState("kill_chance")); // 秒杀成功重置回 10%
+    }
+
+    [Fact]
+    public void DemonicRageUsesPercentRollAndGrowsFivePerUse()
+    {
+        // 基础 10%：掷 0~99 的 100 数字判定；失败 +5%，成功重置 10%
+        bool foundFailure = false;
+        for (ulong seed = 1; seed <= 30 && !foundFailure; seed++)
+        {
+            var session = BattleTestHelper.CreateSession(seed: seed, rosterA: new[] { 2 }, rosterB: new[] { 4 });
+            var lxs = session.PlayerA.Current!;
+            var target = session.PlayerB.Current!;
+            var runtime = lxs.GetSkill(Data.SkillSlot.E)!;
+            Assert.Equal(10, runtime.GetState("kill_chance", LiuXiaoShiEEffect.InitialChance));
+
+            var effect = session.SkillEffects.Get("lxs_e");
+            var ctx = new SkillCastContext
+            {
+                Session = session,
+                Caster = lxs,
+                Target = target,
+                Slot = Data.SkillSlot.E,
+                Runtime = runtime,
+            };
+            effect.Execute(ctx);
+
+            var roll = session.Log.OfType<LuckRollEvent>().Last(e => e.SkillName == "魔王怒");
+            Assert.Equal(100, roll.Sides);
+            Assert.Equal(10, roll.Threshold);
+            Assert.InRange(roll.Rolled, 0, 99);
+
+            if (!target.IsDead)
+            {
+                Assert.False(roll.Success);
+                Assert.Equal(15, runtime.GetState("kill_chance")); // 失败一次 +5%
+                foundFailure = true;
+            }
+            else
+            {
+                Assert.True(roll.Success);
+                Assert.Equal(10, runtime.GetState("kill_chance")); // 成功重置 10%
+            }
+        }
+        Assert.True(foundFailure, "至少应命中一次未秒杀分支");
     }
 
     [Fact]

@@ -25,6 +25,18 @@ public static class SkillHelpers
         return success;
     }
 
+    /// <summary>
+    /// 百分比判定：掷 p∈[0,99]，p &lt; chancePercent 则成功（如 10 → 10%）。
+    /// 用于 100 数字的幸运判定（刘晓释魔王怒），同样广播 LuckRollEvent 供客户端展示。
+    /// </summary>
+    public static bool PercentRoll(BattleSession session, Combatant caster, string skillName, int chancePercent)
+    {
+        int rolled = session.Rng.Next(100);
+        bool success = rolled < chancePercent;
+        session.Emit(new LuckRollEvent(session.NextSeq(), caster.Side, skillName, rolled, chancePercent, success, 100));
+        return success;
+    }
+
     /// <summary>行动力个位数（原版：<100 取个位，100~999 取后两位）。</summary>
     public static int ActionPowerDigit(double actionPower)
     {

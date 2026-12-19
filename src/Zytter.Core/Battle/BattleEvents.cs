@@ -112,10 +112,10 @@ public sealed record HeroStatsSyncEvent(
 
 /// <summary>
 /// 幸运数字判定（奕阳 Q/W/E、魔王怒、风之结界 70% 等随机判定）：
-/// 掷得 Rolled，阈值为 Threshold（≤阈值即成功），供客户端全屏展示。
+/// 掷得 Rolled。Sides=10 时 Rolled ≤ Threshold 即成功；Sides=100（魔王怒）时 Rolled &lt; Threshold（概率百分比）成功。
 /// </summary>
 public sealed record LuckRollEvent(
-    long Seq, BattleSide Side, string SkillName, int Rolled, int Threshold, bool Success) : BattleEvent(Seq);
+    long Seq, BattleSide Side, string SkillName, int Rolled, int Threshold, bool Success, int Sides = 10) : BattleEvent(Seq);
 
 /// <summary>
 /// 技能状态信息（供客户端 tooltip 展示）：

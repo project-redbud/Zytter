@@ -128,10 +128,12 @@ public sealed class LiuXiaoShiWEffect : ISkillEffect
     }
 }
 
-/// <summary>魔王怒（E）：30% 概率（动态成长）秒杀对方（无视一切免疫），成功回满蓝、概率-20%；失败概率+10%。</summary>
+/// <summary>魔王怒（E）：100 数字判定，基础 10% 秒杀（无视一切免疫）；每失败一次 +5%，成功回满蓝并重置回 10%。</summary>
 public sealed class LiuXiaoShiEEffect : ISkillEffect
 {
-    public const double InitialChance = 3; // 3/10 = 30%
+    public const int InitialChance = 10; // 10%
+    public const int ChanceStep = 5;     // 每次使用 +5%
+    public const int MaxChance = 100;
 
     public int GetPriorityTier(SkillCastContext ctx) => 0;
 
@@ -148,8 +150,8 @@ public sealed class LiuXiaoShiEEffect : ISkillEffect
         var target = ctx.Target!;
         var e = caster.GetSkill(SkillSlot.E)!;
 
-        double chance = e.GetState("kill_chance", InitialChance);
-        bool killed = SkillHelpers.LuckyRoll(session, caster, "魔王怒", (int)chance);
+        int chance = (int)e.GetState("kill_chance", InitialChance);
+        bool killed = SkillHelpers.PercentRoll(session, caster, "魔王怒", chance);
 
         if (killed)
         {
@@ -160,11 +162,11 @@ public sealed class LiuXiaoShiEEffect : ISkillEffect
             session.Emit(new DamageDealtEvent(session.NextSeq(), target.Side, target.Id, hp, DamageType.True));
 
             caster.Stats.AddMp(caster.Stats.MaxMp);
-            e.SetState("kill_chance", Math.Max(0, chance - 2));
+            e.SetState("kill_chance", InitialChance);
         }
         else
         {
-            e.SetState("kill_chance", Math.Min(10, chance + 1));
+            e.SetState("kill_chance", Math.Min(MaxChance, chance + ChanceStep));
         }
         session.EmitSkillInfo(caster.Side, "kill_chance", (int)e.GetState("kill_chance"));
     }
