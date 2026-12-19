@@ -15,7 +15,23 @@ public partial class Net : Node
 {
     public static Net Instance { get; private set; } = null!;
 
-    public string ServerUrl { get; set; } = "http://127.0.0.1:17717";
+    private string _serverUrl = "http://127.0.0.1:17717";
+
+    /// <summary>服务器地址（自动去除首尾空白与末尾斜杠：避免拼出 //hubs/... 被服务器/反代返回 404）。</summary>
+    public string ServerUrl
+    {
+        get => _serverUrl;
+        set => _serverUrl = NormalizeServerUrl(value);
+    }
+
+    /// <summary>规范化服务器地址（去空白、去末尾所有斜杠）。</summary>
+    public static string NormalizeServerUrl(string? url)
+    {
+        string s = (url ?? "").Trim();
+        while (s.EndsWith('/'))
+            s = s[..^1];
+        return s;
+    }
 
     public string Token { get; set; } = "";
     public string Username { get; set; } = "";
@@ -278,7 +294,7 @@ public partial class Net : Node
     public static HubConnection BuildConnection(string serverUrl, string hub)
     {
         var connection = new HubConnectionBuilder()
-            .WithUrl($"{serverUrl}/hubs/{hub}", options => options.Transports = HttpTransportType.WebSockets)
+            .WithUrl($"{NormalizeServerUrl(serverUrl)}/hubs/{hub}", options => options.Transports = HttpTransportType.WebSockets)
             .WithKeepAliveInterval(TimeSpan.FromSeconds(5))
             .WithServerTimeout(TimeSpan.FromSeconds(15))
             .AddJsonProtocol(options =>

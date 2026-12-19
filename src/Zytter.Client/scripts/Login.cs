@@ -221,6 +221,7 @@ public partial class Login : Control
         try
         {
             Net.Instance.ServerUrl = _serverUrl.Text.Trim();
+            _serverUrl.Text = Net.Instance.ServerUrl; // 回显规范化后的地址（去掉末尾斜杠）
             await Net.Instance.EnsureLobbyAsync();
             var result = await Net.Instance.Lobby!.InvokeAsync<AuthResult>("Login", _username.Text.Trim(), _password.Text);
             if (result.Success)
