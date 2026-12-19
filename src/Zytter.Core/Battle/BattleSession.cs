@@ -643,8 +643,18 @@ public sealed class BattleSession
 
                 if (d > 0)
                 {
+                    // 灼烧伤害同样计入来源英雄/队伍的造成伤害统计（修复此前只扣血不入账，
+                    // 导致奕阳 Rating/伤害统计偏低、DamageDealt≥20 的结晶解锁被推迟）
+                    int before = victim.Stats.Hp;
                     victim.Stats.AddHp(-d);
-                    Emit(new DamageDealtEvent(NextSeq(), side, victim.Id, d, DamageType.Magical));
+                    int dealt = before - victim.Stats.Hp;
+                    if (dealt > 0)
+                    {
+                        source.DamageDealt += dealt;
+                        Player(source.Side).TotalDamageDealt += dealt;
+                        Player(victim.Side).TotalDamageTaken += dealt;
+                        Emit(new DamageDealtEvent(NextSeq(), side, victim.Id, dealt, DamageType.Magical));
+                    }
                 }
 
                 // 受害者自身的二阶红月/紫月被动触发（原版怪癖：灼烧承伤触发自身装备被动）

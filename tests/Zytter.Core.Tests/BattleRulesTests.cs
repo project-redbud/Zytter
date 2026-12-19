@@ -1,4 +1,5 @@
 using Zytter.Core.Battle;
+using Zytter.Core.Buffs;
 using Zytter.Core.Common;
 using Zytter.Core.Rules;
 using Zytter.Core.Skills;
@@ -203,6 +204,30 @@ public class SkillBehaviorTests
         // 原版：灼烧在施放当回合的结算末就 tick 一次（3 → 2）
         Assert.Equal(2, target.State.GetValueOrDefault("burn_stacks"));
         Assert.True(target.Buffs.Has("burn"));
+    }
+
+    [Fact]
+    public void BurningDamageCreditsCasterAndTeamStatistics()
+    {
+        // A=奕阳 mp18/adf… B=罗天杰 魔抗 3：烈日之箭不直接伤害，灼烧每跳 5-3=2 点
+        var session = BattleTestHelper.CreateSession(seed: 1, rosterA: new[] { 1 }, rosterB: new[] { 4 });
+        BattleTestHelper.EnterActionPhase(session, 1);
+
+        var yy = session.PlayerA.Current!;
+        var target = session.PlayerB.Current!;
+        yy.CrystalActive = true;
+        yy.CrystalBranch = 2;
+        int targetHpBefore = target.Stats.Hp;
+
+        BattleTestHelper.PlayRound(session, new CastSkillAction(Data.SkillSlot.Q), new SkipAction());
+
+        int expectedTick = 2; // 5 魔伤 - 罗天杰 3 魔抗
+        Assert.Equal(targetHpBefore - expectedTick, target.Stats.Hp);
+        Assert.Equal(2, target.State.GetValueOrDefault("burn_stacks"));
+        Assert.Equal(expectedTick, yy.DamageDealt);
+        Assert.Equal(expectedTick, session.PlayerA.TotalDamageDealt);
+        Assert.Equal(expectedTick, session.PlayerB.TotalDamageTaken);
+        Assert.Contains(session.Log, e => e is DamageDealtEvent { TargetSide: BattleSide.B, Amount: 2, Type: DamageType.Magical });
     }
 
     [Fact]
