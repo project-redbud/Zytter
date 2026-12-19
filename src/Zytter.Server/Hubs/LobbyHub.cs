@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using Microsoft.AspNetCore.SignalR;
 using Zytter.Core.Battle;
+using Zytter.Core.Common;
 using Zytter.Core.Data;
 using Zytter.Core.Drafting;
 using Zytter.Server.Features.Accounts;
@@ -271,7 +272,8 @@ public sealed class LobbyHub : Hub
     public async Task DraftBan(Guid roomId, string token, int heroId)
     {
         var (draft, side) = await ResolveDraftAsync(roomId, token);
-        draft.Ban(side, heroId);
+        try { draft.Ban(side, heroId); }
+        catch (RuleViolationException ex) { throw new HubException(RuleViolationText.Describe(ex)); }
         await Task.CompletedTask;
     }
 
@@ -279,7 +281,8 @@ public sealed class LobbyHub : Hub
     public async Task DraftPick(Guid roomId, string token, int heroId)
     {
         var (draft, side) = await ResolveDraftAsync(roomId, token);
-        draft.Pick(side, heroId);
+        try { draft.Pick(side, heroId); }
+        catch (RuleViolationException ex) { throw new HubException(RuleViolationText.Describe(ex)); }
         await Task.CompletedTask;
     }
 
@@ -287,7 +290,8 @@ public sealed class LobbyHub : Hub
     public async Task DraftOrder(Guid roomId, string token, int[] order)
     {
         var (draft, side) = await ResolveDraftAsync(roomId, token);
-        draft.SubmitOrder(side, order);
+        try { draft.SubmitOrder(side, order); }
+        catch (RuleViolationException ex) { throw new HubException(RuleViolationText.Describe(ex)); }
         await Task.CompletedTask;
     }
 

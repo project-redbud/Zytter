@@ -223,8 +223,9 @@ public partial class MainMenu : Control
                 _accountId = me.GetProperty("id").GetInt64();
                 _usernameText = me.GetProperty("username").GetString() ?? _usernameText;
                 _username.Text = _usernameText;
-                _eloValue.Text = me.GetProperty("elo").GetInt32().ToString();
                 int placements = me.GetProperty("placementsLeft").GetInt32();
+                // 定级赛期间不显示 Elo 数值，统一显示「定级赛」
+                _eloValue.Text = placements > 0 ? "定级赛" : me.GetProperty("elo").GetInt32().ToString();
                 _rankValue.Text = placements > 0 ? "未定级" : me.GetProperty("rank").GetString()!;
                 _placeValue.Text = placements > 0 ? $"{placements}/5" : "已定级";
             }

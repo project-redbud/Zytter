@@ -26,6 +26,12 @@ public sealed class BattleConfig
     /// <summary>兵戎相见（结算展示）阶段时长（秒）。</summary>
     public int ResolveSeconds { get; init; } = 5;
 
+    /// <summary>行动结算时先手执行后，延迟多久再执行后手行动（秒，便于先展示先手结果）。</summary>
+    public double SecondActionDelaySeconds { get; init; } = 1.2;
+
+    /// <summary>英雄阵亡后延迟多久才换人/判定终局（秒，便于展示阵亡信息）。</summary>
+    public double DeathReviveDelaySeconds { get; init; } = 2.0;
+
     /// <summary>商店购物时限：普通商店回合（秒）。</summary>
     public int ShopSeconds { get; init; } = 20;
 

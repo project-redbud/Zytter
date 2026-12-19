@@ -40,6 +40,8 @@ builder.Services.AddSignalR(options =>
     options.KeepAliveInterval = TimeSpan.FromSeconds(5);
     options.ClientTimeoutInterval = TimeSpan.FromSeconds(15);
     options.HandshakeTimeout = TimeSpan.FromSeconds(10);
+    // 不向客户端暴露内部异常细节；业务提示统一用 HubException（其消息会原样下发）
+    options.EnableDetailedErrors = false;
 })
     .AddJsonProtocol(options =>
     {
@@ -95,7 +97,7 @@ app.MapGet("/records/latest", async (IDbContextFactory<AppDbContext> factory) =>
     return Results.Ok(records);
 });
 
-// 赛季天梯排行：TOP1~10 + 候补委员（未定级者 Elo 视为 0 排最后）
+// 赛季天梯排行：TOP1~10 + 候补委员（未定级者排最后；其 Elo 不对外显示，EloText 返回「定级赛」）
 app.MapGet("/season/top", async (IDbContextFactory<AppDbContext> factory) =>
 {
     await using var db = await factory.CreateDbContextAsync();
@@ -119,10 +121,30 @@ app.MapGet("/season/top", async (IDbContextFactory<AppDbContext> factory) =>
         .ToList();
 
     var top = ranked.Take(10)
-        .Select((x, i) => new { Position = $"TOP{i + 1}", x.Username, x.Elo, x.Rank, x.Games, x.Wins, WinRate = Math.Round(x.WinRate * 100, 1) })
+        .Select((x, i) => new
+        {
+            Position = $"TOP{i + 1}",
+            x.Username,
+            x.Elo,
+            EloText = x.Placed ? x.Elo.ToString() : "定级赛",
+            x.Rank,
+            x.Games,
+            x.Wins,
+            WinRate = Math.Round(x.WinRate * 100, 1),
+        })
         .ToList();
     var reserve = ranked.Skip(10).Take(1)
-        .Select(x => new { Position = "候补委员", x.Username, x.Elo, x.Rank, x.Games, x.Wins, WinRate = Math.Round(x.WinRate * 100, 1) })
+        .Select(x => new
+        {
+            Position = "候补委员",
+            x.Username,
+            x.Elo,
+            EloText = x.Placed ? x.Elo.ToString() : "定级赛",
+            x.Rank,
+            x.Games,
+            x.Wins,
+            WinRate = Math.Round(x.WinRate * 100, 1),
+        })
         .ToList();
 
     return Results.Ok(new { Top = top, Reserve = reserve });

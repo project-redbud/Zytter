@@ -165,7 +165,7 @@ public partial class OfflineHost : Node
         }
         catch (RuleViolationException ex)
         {
-            throw new HubException(ex.Message);
+            throw new HubException(RuleViolationText.Describe(ex));
         }
     }
 

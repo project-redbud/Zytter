@@ -97,6 +97,13 @@ public sealed class BattleSession
 
     private readonly Dictionary<BattleSide, PlayerAction?> _pendingActions = new();
     private readonly List<BattleEvent> _log = new();
+
+    // ===== 行动结算分拍（先手立即结算，后手延迟结算；阵亡后延迟 2 秒再换人/判负） =====
+    private readonly List<BattleSide> _resolveOrder = new();
+    private int _resolveCursor;
+    private double _resolveElapsed;
+    private bool _resolvePostEffectsDone;
+    private readonly Dictionary<BattleSide, double> _deathDueAt = new();
     private long _seq;
     private int _combatantSeq;
 
@@ -225,6 +232,13 @@ public sealed class BattleSession
             return;
         }
 
+        // 兵戎相见独立分拍推进：先手立即执行、后手延迟执行、阵亡延迟换人/终局
+        if (Phase == BattlePhase.Resolving)
+        {
+            TickResolving(deltaSeconds);
+            return;
+        }
+
         PhaseRemainingSeconds -= deltaSeconds;
         if (PhaseRemainingSeconds > 0) return;
 
@@ -242,9 +256,6 @@ public sealed class BattleSession
                 break;
             case BattlePhase.Action:
                 FinalizeActions();
-                break;
-            case BattlePhase.Resolving:
-                EndRoundAndContinue();
                 break;
         }
     }
@@ -392,38 +403,82 @@ public sealed class BattleSession
             .ThenBy(side => side) // 平手房主（A）先
             .ToList();
 
-        // 2. 依次执行（行动者已死亡则跳过其行动）
-        foreach (var side in order)
+        // 2. 分拍执行：第一位立即结算，第二位延迟 SecondActionDelaySeconds 再结算（展示先手结果）
+        _resolveOrder.Clear();
+        _resolveOrder.AddRange(order);
+        _resolveCursor = 0;
+        _resolveElapsed = 0;
+        _resolvePostEffectsDone = false;
+        _deathDueAt.Clear();
+
+        if (_resolveOrder.Count > 0)
         {
-            if (IsFinished) return;
-            var actor = Player(side).Current;
-            if (actor is null || actor.IsDead)
-            {
-                Emit(new ActionSkippedEvent(NextSeq(), side, "dead"));
-                continue;
-            }
-            ExecuteAction(side, _pendingActions[side] ?? new SkipAction());
+            _resolveCursor = 1;
+            ExecuteResolveAction(_resolveOrder[0]);
+            AnnounceAndScheduleDeadHeroes();
+        }
+        else
+        {
+            _resolvePostEffectsDone = true;
+        }
+    }
+
+    /// <summary>兵戎相见分拍推进：后手延迟动作、结算后机制、阵亡延迟换人、回合收尾。</summary>
+    private void TickResolving(double deltaSeconds)
+    {
+        _resolveElapsed += deltaSeconds;
+        PhaseRemainingSeconds -= deltaSeconds;
+
+        // 1. 后手动作到点：延迟结算第二位（若其已阵亡则跳过）
+        while (_resolveCursor < _resolveOrder.Count
+               && _resolveElapsed >= Config.SecondActionDelaySeconds)
+        {
+            var side = _resolveOrder[_resolveCursor++];
+            ExecuteResolveAction(side);
+            AnnounceAndScheduleDeadHeroes();
+            break; // 最多两人，后手执行完即止
         }
 
-        // 3. 结算后机制：灼烧 → 时光沙漏倒计时 → 风之结界待生效 → 新星冲刺偷甲 → 结晶检查 → 紫月 → rend++
-        BurnTicks();
-        HourglassCountdowns();
-        ProcessWindBarrierPendings();
-        ProcessStarRushPendings();
-        CrystalChecks();
-        ProcessZiyuePendings();
-        Rend++;
-        ClearExpiredControls();
-        ExpireLiberationStacks();
-
-        // 4. 死亡处理（可能触发换人或终局）
-        foreach (var side in new[] { BattleSide.A, BattleSide.B })
+        // 2. 双方动作均已执行 → 结算后机制（灼烧/沙漏/风结界/偷甲/结晶/紫月/rend++），只执行一次
+        if (_resolveCursor >= _resolveOrder.Count && !_resolvePostEffectsDone)
         {
-            if (IsFinished) return;
-            var combatant = Player(side).Current;
-            if (combatant is not null && combatant.IsDead)
-                HandleHeroDeath(side);
+            _resolvePostEffectsDone = true;
+            BurnTicks();
+            HourglassCountdowns();
+            ProcessWindBarrierPendings();
+            ProcessStarRushPendings();
+            CrystalChecks();
+            ProcessZiyuePendings();
+            Rend++;
+            ClearExpiredControls();
+            ExpireLiberationStacks();
+            AnnounceAndScheduleDeadHeroes();
         }
+
+        // 3. 阵亡延迟到点 → 换人上场或判定终局（让对方有充分时间看到阵亡信息）
+        ResolveDueDeaths();
+
+        // 4. 兵戎相见倒计时结束且无待处理动作/阵亡 → 进入偃革倒戈
+        if (PhaseRemainingSeconds <= 0
+            && _resolveCursor >= _resolveOrder.Count
+            && _resolvePostEffectsDone
+            && _deathDueAt.Count == 0)
+        {
+            if (!IsFinished)
+                EndRoundAndContinue();
+        }
+    }
+
+    private void ExecuteResolveAction(BattleSide side)
+    {
+        if (IsFinished) return;
+        var actor = Player(side).Current;
+        if (actor is null || actor.IsDead)
+        {
+            Emit(new ActionSkippedEvent(NextSeq(), side, "dead"));
+            return;
+        }
+        ExecuteAction(side, _pendingActions.GetValueOrDefault(side) ?? new SkipAction());
     }
 
     private int PriorityOf(BattleSide side)
@@ -842,9 +897,24 @@ public sealed class BattleSession
         Emit(new GoldChangedEvent(NextSeq(), to.Side, to.Wallet.Gold, amount));
     }
 
-    // ==================== 死亡与换人 ====================
+    // ==================== 死亡与换人（阵亡宣告即时，换人/终局延迟 2 秒） ====================
 
-    private void HandleHeroDeath(BattleSide side)
+    /// <summary>扫描双方当前英雄：发现新阵亡则立即宣告（阵亡事件/击杀金币/掉落装备），
+    /// 并登记 DeathReviveDelaySeconds 秒后再换人或判定终局，让客户端充分展示阵亡。</summary>
+    private void AnnounceAndScheduleDeadHeroes()
+    {
+        foreach (var side in new[] { BattleSide.A, BattleSide.B })
+        {
+            var combatant = Player(side).Current;
+            if (combatant is null || !combatant.IsDead) continue;
+            if (_deathDueAt.ContainsKey(side)) continue;
+
+            AnnounceHeroDeath(side);
+            _deathDueAt[side] = _resolveElapsed + Config.DeathReviveDelaySeconds;
+        }
+    }
+
+    private void AnnounceHeroDeath(BattleSide side)
     {
         var player = Player(side);
         var killer = Opponent(side);
@@ -867,16 +937,28 @@ public sealed class BattleSession
                 EmitItemObtained(side, itemId, "death_return");
             }
         }
+    }
 
-        if (!player.HasNextHero)
+    private void ResolveDueDeaths()
+    {
+        if (_deathDueAt.Count == 0) return;
+        foreach (var side in new[] { BattleSide.A, BattleSide.B })
         {
-            Finish(killer.Side, VictoryReason.Annihilation);
-            return;
+            if (!_deathDueAt.TryGetValue(side, out var due) || _resolveElapsed < due) continue;
+            _deathDueAt.Remove(side);
+            if (IsFinished) return;
+            ResolveHeroDeath(side);
         }
+    }
+
+    private void ResolveHeroDeath(BattleSide side)
+    {
+        var player = Player(side);
+        var killer = Opponent(side);
 
         // 换人：先取下一名英雄，再推进下标（NextHero 定义为 Roster[RosterIndex + 1]，
         // 顺序颠倒会跳过英雄；此前的实现曾导致第一名阵亡直接换上第三名）
-        var next = player.NextHero;
+        var next = player.HasNextHero ? player.NextHero : null;
         if (next is null)
         {
             Finish(killer.Side, VictoryReason.Annihilation);
@@ -1619,6 +1701,9 @@ public sealed class BattleSession
         Phase = BattlePhase.Ended;
         _ziyuePendings.Clear();
         _windBarrierPendings.Clear();
+        _deathDueAt.Clear();
+        _resolveOrder.Clear();
+        _resolveCursor = 0;
         Emit(new BattleEndedEvent(NextSeq(), winner, reason));
     }
 }

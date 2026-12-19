@@ -77,7 +77,7 @@ public sealed class BattleHub : Hub
     {
         var (room, side) = await ResolveAsync(token);
         var action = ToPlayerAction(dto);
-        room.WithSession(s => s.Execute(new SubmitActionCommand(side, action)));
+        ExecuteRuleChecked(room, new SubmitActionCommand(side, action));
         await Task.CompletedTask;
     }
 
@@ -85,7 +85,7 @@ public sealed class BattleHub : Hub
     public async Task BuyItem(string token, int itemId)
     {
         var (room, side) = await ResolveAsync(token);
-        room.WithSession(s => s.Execute(new ShopPurchaseCommand(side, itemId)));
+        ExecuteRuleChecked(room, new ShopPurchaseCommand(side, itemId));
         await Task.CompletedTask;
     }
 
@@ -99,7 +99,7 @@ public sealed class BattleHub : Hub
             "X" => EquipmentSlot.X,
             _ => throw new HubException("无效的装备槽"),
         };
-        room.WithSession(s => s.Execute(new EquipCommand(side, equipmentSlot, itemId)));
+        ExecuteRuleChecked(room, new EquipCommand(side, equipmentSlot, itemId));
         await Task.CompletedTask;
     }
 
@@ -107,7 +107,7 @@ public sealed class BattleHub : Hub
     public async Task ChooseCrystal(string token, int branch)
     {
         var (room, side) = await ResolveAsync(token);
-        room.WithSession(s => s.Execute(new CrystalChoiceCommand(side, branch)));
+        ExecuteRuleChecked(room, new CrystalChoiceCommand(side, branch));
         await Task.CompletedTask;
     }
 
@@ -121,7 +121,7 @@ public sealed class BattleHub : Hub
             1 => Core.Battle.ReviveChoice.UseRevivePlus,
             _ => Core.Battle.ReviveChoice.Cancel,
         };
-        room.WithSession(s => s.Execute(new ReviveChoiceCommand(side, reviveChoice)));
+        ExecuteRuleChecked(room, new ReviveChoiceCommand(side, reviveChoice));
         await Task.CompletedTask;
     }
 
@@ -129,7 +129,7 @@ public sealed class BattleHub : Hub
     public async Task Pause(string token, bool resume)
     {
         var (room, side) = await ResolveAsync(token);
-        room.WithSession(s => s.Execute(new PauseCommand(side, resume)));
+        ExecuteRuleChecked(room, new PauseCommand(side, resume));
         await Task.CompletedTask;
     }
 
@@ -137,16 +137,26 @@ public sealed class BattleHub : Hub
     public async Task Surrender(string token)
     {
         var (room, side) = await ResolveAsync(token);
+        ExecuteRuleChecked(room, new SurrenderCommand(side));
+        await Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// 统一执行规则命令：把 Core 抛出的 RuleViolationException 转成可读中文 HubException，
+    /// 避免 SignalR 把未包装异常替换成 "An unexpected error occurred..." / 英文异常文本。
+    /// </summary>
+    private static void ExecuteRuleChecked(BattleRoom room, BattleCommand command)
+    {
         try
         {
-            room.WithSession(s => s.Execute(new SurrenderCommand(side)));
+            room.WithSession(s => s.Execute(command));
         }
-        catch (RuleViolationException ex) when (ex.Reason == "surrender_too_early")
+        catch (RuleViolationException ex)
         {
-            var session = room.Session;
-            throw new HubException($"第 {session.Config.SurrenderMinRound} 回合起才可投降");
+            if (ex.Reason == "surrender_too_early")
+                throw new HubException($"第 {room.Session.Config.SurrenderMinRound} 回合起才可投降");
+            throw new HubException(RuleViolationText.Describe(ex));
         }
-        await Task.CompletedTask;
     }
 
     private async Task<(BattleRoom Room, BattleSide Side)> ResolveAsync(string token)

@@ -82,7 +82,7 @@ public partial class Personal : Window
             _loseValue.Text = $"败场：{losses}";
             _rateValue.Text = $"胜率：{me.GetProperty("winRate").GetDouble()}%";
 
-            _eloRow.Text = placements > 0 ? $"Elo：暂无（Best：{best}）" : $"Elo：{elo}（Best：{best}）";
+            _eloRow.Text = placements > 0 ? "Elo：定级赛" : $"Elo：{elo}（Best：{best}）";
             _rankRow.Text = placements > 0 ? "Rank：未定级" : $"Rank：{me.GetProperty("rank").GetString()}";
             _placeRow.Text = placements > 0 ? $"定级赛：还需胜利 {placements} 场才能激活" : "定级赛：已激活";
         }

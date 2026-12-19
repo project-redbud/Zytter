@@ -131,20 +131,28 @@ public sealed class AiDriver
         }
     }
 
-    /// <summary>商店回合购物（每个商店回合仅决策一次）。</summary>
+    /// <summary>商店回合购物：同一商店回合内按优先级连续购买，直到没有想买/买不起的物品。</summary>
     private void HandleShop(BattleSession session, BattleSide aiSide, Guid roomId)
     {
         if (_shoppedRound.TryGetValue(roomId, out int done) && done == session.NextRound)
             return;
 
-        int? itemId = AiBrain.ChooseShopPurchase(session, aiSide);
-        if (itemId is not null)
+        for (int step = 0; step < 10; step++)
         {
+            int? itemId = AiBrain.ChooseShopPurchase(session, aiSide);
+            if (itemId is null) break;
             try
             {
                 session.Execute(new ShopPurchaseCommand(aiSide, itemId.Value));
             }
-            catch (RuleViolationException) { /* 金币/限购变化时忽略 */ }
+            catch (RuleViolationException)
+            {
+                break; // 金币/限购/阶段变化时停止本轮购物
+            }
+            catch (GameDataException)
+            {
+                break;
+            }
         }
 
         _shoppedRound[roomId] = session.NextRound;

@@ -119,7 +119,13 @@ public partial class Season : Window
                     var item = _board.CreateItem(rootItem);
                     item.SetText(0, row.GetProperty("position").GetString());
                     item.SetText(1, row.GetProperty("username").GetString());
-                    item.SetText(2, row.GetProperty("elo").GetInt32().ToString());
+                    // 定级赛玩家不展示 Elo 数值，显示「定级赛」
+                    string eloText = row.TryGetProperty("eloText", out var et)
+                        ? et.GetString() ?? "定级赛"
+                        : (row.TryGetProperty("placed", out var placed) && !placed.GetBoolean()
+                            ? "定级赛"
+                            : row.GetProperty("elo").GetInt32().ToString());
+                    item.SetText(2, eloText);
                     item.SetText(3, row.GetProperty("rank").GetString());
                     item.SetText(4, row.GetProperty("games").GetInt32().ToString());
                     item.SetText(5, $"{row.GetProperty("winRate").GetDouble()}%");
@@ -138,7 +144,7 @@ public partial class Season : Window
             double winRate = me.GetProperty("winRate").GetDouble();
 
             _username.Text = me.GetProperty("username").GetString() ?? "";
-            _eloRow.Text = placements > 0 ? $"Elo：暂无（Best：{best}）" : $"Elo：{elo}（Best：{best}）";
+            _eloRow.Text = placements > 0 ? "Elo：定级赛" : $"Elo：{elo}（Best：{best}）";
             _rankRow.Text = placements > 0 ? "Rank：未定级" : $"Rank：{me.GetProperty("rank").GetString()}";
             _placeRow.Text = placements > 0 ? $"定级赛：还需胜利 {placements} 场才能激活" : "定级赛：已激活";
             _gamesRow.Text = $"赛季场次：{games}";

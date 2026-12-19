@@ -1427,9 +1427,19 @@ public partial class Battle : Control
         }
         catch (Exception ex)
         {
-            AppendLog($"{method} 失败：{ex.Message}", "red");
+            AppendLog($"{CommandDisplayName(method)}失败：{ex.Message}", "red");
         }
     }
+
+    private static string CommandDisplayName(string method) => method switch
+    {
+        "Equip" => "装备",
+        "ChooseCrystal" => "结晶之力",
+        "Surrender" => "投降",
+        "ReviveChoice" => "复苏",
+        "Pause" => "暂停",
+        _ => method,
+    };
 
     private void OnBackPressed() => GetTree().ChangeSceneToFile("res://scenes/MainMenu.tscn");
 
