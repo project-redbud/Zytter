@@ -116,6 +116,69 @@ public class BattleSessionFlowTests
     }
 
     [Fact]
+    public void ShopClosesIntoSameNumberedBattleRound()
+    {
+        var session = BattleTestHelper.CreateSession();
+        BattleTestHelper.EnterActionPhase(session, 5);
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction()); // 第5回合结束 → 第6回合商店
+
+        Assert.Equal(BattlePhase.Shop, session.Phase);
+        BattleTestHelper.Tick(session, 20.01); // 关商店 → 应直接进入第 6 回合，而不是跳过第 6 回合
+
+        Assert.False(session.IsFinished);
+        Assert.Equal(6, session.Round);
+        Assert.Equal(BattlePhase.Prepare, session.Phase);
+        Assert.Equal(new[] { 1, 2, 3, 4, 5, 6 }, session.Log.OfType<RoundStartedEvent>().Select(e => e.Round).ToArray());
+    }
+
+    [Fact]
+    public void RoundExhaustionHappensAfterThirtyFifthBattleRound()
+    {
+        var session = BattleTestHelper.CreateSession();
+        for (int round = 1; round <= 35; round++)
+        {
+            Assert.False(session.IsFinished, $"第 {round} 回合前不应结束");
+            BattleTestHelper.EnterActionPhase(session, round);
+            Assert.Equal(round, session.Round);
+            BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        }
+
+        Assert.True(session.IsFinished);
+        Assert.Equal(VictoryReason.RoundExhausted, session.WinReason);
+        Assert.Equal(35, session.Round);
+        Assert.Equal(Enumerable.Range(1, 35), session.Log.OfType<RoundStartedEvent>().Select(e => e.Round));
+        // 商店在 6/13/20/27/32 回合开始前各开一次（双方各一条 ShopOpenedEvent）
+        Assert.Equal(10, session.Log.OfType<ShopOpenedEvent>().Count());
+    }
+
+    [Fact]
+    public void RoundExtendItemDelaysExhaustionToForty()
+    {
+        var session = BattleTestHelper.CreateSession();
+        for (int round = 1; round <= 5; round++)
+        {
+            BattleTestHelper.EnterActionPhase(session, round);
+            BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        }
+        Assert.Equal(BattlePhase.Shop, session.Phase);
+        session.Execute(new ShopPurchaseCommand(BattleSide.A, 1)); // 回合上限 35 → 40
+
+        for (int round = 6; round <= 40; round++)
+        {
+            Assert.False(session.IsFinished, $"第 {round} 回合前不应结束");
+            BattleTestHelper.EnterActionPhase(session, round);
+            BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        }
+
+        Assert.True(session.IsFinished);
+        Assert.Equal(VictoryReason.RoundExhausted, session.WinReason);
+        Assert.Equal(40, session.Round);
+        Assert.Equal(Enumerable.Range(1, 40), session.Log.OfType<RoundStartedEvent>().Select(e => e.Round));
+        // 常规商店 5 次 + 加时赛商店（第 38 回合前）1 次
+        Assert.Equal(12, session.Log.OfType<ShopOpenedEvent>().Count());
+    }
+
+    [Fact]
     public void RoundExtendItemIncreasesLimit()
     {
         var session = BattleTestHelper.CreateSession();

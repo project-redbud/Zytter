@@ -75,7 +75,7 @@ public sealed class BattleSession
     /// <summary>战斗回合 r（1 起，商店回合不计数）。</summary>
     public int Round { get; private set; }
 
-    /// <summary>循环计数 nextround（含商店回合，1 起到 RoundLimit）。</summary>
+    /// <summary>循环计数 nextround（与战斗回合同步推进；商店在对应战斗回合开始前开启，不额外消耗回合数）。</summary>
     public int NextRound { get; private set; }
 
     /// <summary>回合上限（初始 35，延时道具 +5）。</summary>
@@ -353,8 +353,8 @@ public sealed class BattleSession
 
     private void CloseShop()
     {
-        NextRound++;
-        ContinueRounds();
+        // 原版商店回合与当次战斗回合共用同一个 nextround：商店结束后直接进行该回合战斗，不额外消耗回合数
+        StartRound();
     }
 
     // ==================== 行动阶段 ====================
