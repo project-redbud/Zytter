@@ -120,12 +120,17 @@ public sealed class BattleSession
     private long _seq;
     private int _combatantSeq;
 
-    /// <summary>紫月神杖延时伤害队列（每项：施放方 + 剩余 rend 计数，到期对敌方当前英雄结算）。</summary>
+    /// <summary>本局已创建的战斗单位（含已阵亡/换下），供灼烧等延时效果回溯原施法者。</summary>
+    private readonly Dictionary<int, Combatant> _combatantsById = new();
+
+    /// <summary>紫月神杖延时伤害队列（每项：施放方 + 施法者实例 + 剩余 rend 计数，到期对敌方当前英雄结算）。</summary>
     private readonly List<ZiyuePending> _ziyuePendings = new();
 
     private sealed class ZiyuePending
     {
         public required BattleSide Side { get; init; }
+        /// <summary>触发该被动的施法者实例 Id；期间阵亡/换下则不再结算（新英雄不继承）。</summary>
+        public required int AttackerId { get; init; }
         public int RendsRemaining { get; set; }
     }
 
@@ -620,7 +625,11 @@ public sealed class BattleSession
 
     // ==================== 结算后机制 ====================
 
-    /// <summary>灼烧 tick：双方各自结算（受害者视角），伤害来源为对方当前英雄。</summary>
+    /// <summary>
+    /// 灼烧 tick：双方各自结算，伤害来源为对面英雄（其 yyE 加成与魔穿）。
+    /// 装备被动（紫月/二阶红月）按设计只在「自己造成伤害」时触发：灼烧的装备被动归属**原施法者（奕阳）**，
+    /// 施法者阵亡/换下后不再触发，也不会触发承伤者的装备被动。
+    /// </summary>
     private void BurnTicks()
     {
         foreach (var side in new[] { BattleSide.A, BattleSide.B })
@@ -630,9 +639,20 @@ public sealed class BattleSession
             double stacks = victim.State.GetValueOrDefault("burn_stacks");
             if (stacks <= 0) continue;
 
+            int casterId = (int)victim.State.GetValueOrDefault("burn_caster");
             victim.State["burn_stacks"] = stacks - 1;
             if (stacks - 1 <= 0)
+            {
                 RemoveBuff(victim, "burn");
+                victim.State.Remove("burn_caster");
+            }
+
+            // 灼烧原施法者（奕阳）：只在其仍存活且在场时才承接本次灼烧的装备被动
+            Combatant? originalCaster = casterId > 0 && _combatantsById.TryGetValue(casterId, out var found)
+                ? found
+                : null;
+            bool casterOnField = originalCaster is not null && !originalCaster.IsDead
+                                 && Player(originalCaster.Side).Current?.Id == originalCaster.Id;
 
             var source = Opponent(side).Current;
             if (source is not null && !source.IsDead && !victim.IsDead)
@@ -679,11 +699,14 @@ public sealed class BattleSession
                     }
                 }
 
-                // 受害者自身的二阶红月/紫月被动触发（原版怪癖：灼烧承伤触发自身装备被动）
-                if (victim.Equipment.IsWorn(27))
-                    ProcRedMoon(victim, source);
-                if (victim.Equipment.IsWorn(13))
-                    ScheduleZiyue(victim, source);
+                // 紫月/二阶红月：只在原施法者（奕阳）存活在场且自己佩戴时追加（自己造成伤害触发）
+                if (casterOnField && originalCaster is not null && !victim.IsDead)
+                {
+                    if (originalCaster.Equipment.IsWorn(27))
+                        ProcRedMoon(originalCaster, victim);
+                    if (originalCaster.Equipment.IsWorn(13))
+                        ScheduleZiyue(originalCaster, victim);
+                }
             }
         }
     }
@@ -894,7 +917,8 @@ public sealed class BattleSession
 
             var attacker = Player(pending.Side).Current;
             var defender = Opponent(pending.Side).Current;
-            if (attacker is null || attacker.IsDead || defender is null || defender.IsDead) continue;
+            if (attacker is null || attacker.IsDead || attacker.Id != pending.AttackerId
+                || defender is null || defender.IsDead) continue;
 
             int d = DamageCalculator.ComputeMagicDamage(this, attacker, defender, 4);
             DamageCalculator.Magic(this, attacker, defender, d, isEquipmentPassive: true);
@@ -911,8 +935,8 @@ public sealed class BattleSession
     /// <summary>紫月神杖被动：施放后第 1、2 回合结束时各造成 4 点魔法伤害（装备被动链）。</summary>
     public void ScheduleZiyue(Combatant attacker, Combatant defender)
     {
-        _ziyuePendings.Add(new ZiyuePending { Side = attacker.Side, RendsRemaining = 1 });
-        _ziyuePendings.Add(new ZiyuePending { Side = attacker.Side, RendsRemaining = 2 });
+        _ziyuePendings.Add(new ZiyuePending { Side = attacker.Side, AttackerId = attacker.Id, RendsRemaining = 1 });
+        _ziyuePendings.Add(new ZiyuePending { Side = attacker.Side, AttackerId = attacker.Id, RendsRemaining = 2 });
     }
 
     /// <summary>掠夺机制：每累计 15 点物理伤害掠夺对方 1 金币，跨 30 一次性掠夺 2 金币。</summary>
@@ -1067,7 +1091,9 @@ public sealed class BattleSession
                 skills[slot] = new SkillRuntime(hero.Id, def);
         }
 
-        return new Combatant(++_combatantSeq, side, hero, stats, skills, Catalog);
+        var combatant = new Combatant(++_combatantSeq, side, hero, stats, skills, Catalog);
+        _combatantsById[combatant.Id] = combatant;
+        return combatant;
     }
 
     // ==================== 回合结束（偃革倒戈） ====================

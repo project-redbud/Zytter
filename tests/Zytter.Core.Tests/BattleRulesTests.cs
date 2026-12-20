@@ -231,6 +231,75 @@ public class SkillBehaviorTests
     }
 
     [Fact]
+    public void BurnTickTriggersCasterZiyueInsteadOfVictim()
+    {
+        // A=奕阳（佩戴紫月神杖），B=张可汐（adf 0，也佩戴紫月神杖作对照）
+        var session = BattleTestHelper.CreateSession(seed: 1, rosterA: new[] { 1 }, rosterB: new[] { 8 });
+        BattleTestHelper.EnterActionPhase(session, 1);
+
+        var yy = session.PlayerA.Current!;
+        var target = session.PlayerB.Current!;
+        yy.Equipment.Wear(EquipmentSlot.Z, 13);       // 施法者紫月神杖
+        target.Equipment.Wear(EquipmentSlot.Z, 13);   // 受害者也有紫月：不应被灼烧触发反打奕阳
+        yy.CrystalActive = true;
+        yy.CrystalBranch = 2; // 烈日之箭 100% 命中
+        int yyHpBefore = yy.Stats.Hp;
+        int targetHpBefore = target.Stats.Hp;
+
+        // 第 1 回合：灼烧 5（张可汐 adf 0）+ 回合末灼烧触发奕阳紫月 4 = 9 点打向对方
+        BattleTestHelper.PlayRound(session, new CastSkillAction(Data.SkillSlot.Q), new SkipAction());
+        Assert.Equal(targetHpBefore - 9, target.Stats.Hp);
+        Assert.Equal(yyHpBefore, yy.Stats.Hp);
+        Assert.DoesNotContain(session.Log, e => e is DamageDealtEvent { TargetSide: BattleSide.A });
+
+        // 第 2 回合：灼烧 5 + 上回合紫月第 2 跳 4 + 本回合灼烧再触发的同回合紫月 4 = 13，全打向对方
+        BattleTestHelper.EnterActionPhase(session, 2);
+        int logBefore = session.Log.Count;
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        var r2Hits = session.Log.Skip(logBefore).OfType<DamageDealtEvent>()
+            .Where(e => e.TargetSide == BattleSide.B).Select(e => e.Amount).OrderBy(x => x).ToList();
+        Assert.Equal(new[] { 4, 4, 5 }, r2Hits);
+        Assert.DoesNotContain(session.Log.Skip(logBefore), e => e is DamageDealtEvent { TargetSide: BattleSide.A });
+        Assert.Equal(yyHpBefore, yy.Stats.Hp);
+    }
+
+    [Fact]
+    public void BurnCasterDeathCancelsZiyuePassiveAndPending()
+    {
+        // A=奕阳→郈与却，B=张可汐→罗天杰
+        var session = BattleTestHelper.CreateSession(seed: 1, rosterA: new[] { 1, 6 }, rosterB: new[] { 8, 4 });
+        BattleTestHelper.EnterActionPhase(session, 1);
+
+        var yy = session.PlayerA.Current!;
+        var target = session.PlayerB.Current!;
+        yy.Equipment.Wear(EquipmentSlot.Z, 13); // 紫月神杖
+        yy.CrystalActive = true;
+        yy.CrystalBranch = 2;
+
+        BattleTestHelper.PlayRound(session, new CastSkillAction(Data.SkillSlot.Q), new SkipAction());
+        // 第 1 回合：灼烧 5 + 紫月 4 = 9；并排入紫月第 2 跳
+        Assert.Equal(27 - 9, target.Stats.Hp);
+
+        // 奕阳阵亡（R2 结算后换下）→ 灼烧跳不再触发其紫月，已排队的紫月第 2 跳也取消
+        yy.Stats.AddHp(-yy.Stats.Hp);
+        BattleTestHelper.EnterActionPhase(session, 2);
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        Assert.NotEqual(yy.Id, session.PlayerA.Current!.Id); // 已换上郈与却
+        Assert.Equal(27 - 9, target.Stats.Hp); // 本回合无灼烧伤害（原施法者已阵亡）也无紫月追加
+
+        // 第 3 回合：灼烧基础伤害（新当前英雄魔穿/加成）继续结算，但不会触发任何紫月
+        int logBefore = session.Log.Count;
+        BattleTestHelper.EnterActionPhase(session, 3);
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        var hits = session.Log.Skip(logBefore).OfType<DamageDealtEvent>()
+            .Where(e => e.TargetSide == BattleSide.B).ToList();
+        Assert.NotEmpty(hits);
+        Assert.DoesNotContain(hits, e => e.Amount == 4); // 没有紫月 4 点追加
+        Assert.All(hits, e => Assert.Equal(5, e.Amount)); // 只有灼烧基础 5 点（张可汐 adf 0）
+        Assert.DoesNotContain(session.Log, e => e is DamageDealtEvent { TargetSide: BattleSide.A });
+    }
+
+    [Fact]
     public void BoneBreakerSelfDamageAndTargetFloor()
     {
         var session = BattleTestHelper.CreateSession(rosterA: new[] { 4 }, rosterB: new[] { 1 });

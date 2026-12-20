@@ -31,6 +31,8 @@ public sealed class YiYangQEffect : ISkillEffect
 
         double stacks = target.State.GetValueOrDefault("burn_stacks");
         target.State["burn_stacks"] = stacks + 3;
+        // 记录施加灼烧的施法者实例：灼烧 tick 的装备被动（紫月/二阶红月）归属施法者本人
+        target.State["burn_caster"] = ctx.Caster.Id;
         session.ApplyBuff(target, session.Catalog.GetBuff("burn"), 3, -1, BuffApplyMode.Keep);
     }
 }
