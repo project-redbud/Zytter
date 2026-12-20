@@ -17,6 +17,8 @@ public partial class RecordsWindow : Window
     private Label _summaryElo = null!;
     private Label _gameInfo = null!;
     private readonly List<MatchRecordDto> _records = new();
+    private static readonly Color WinRowBg = new(0.86f, 0.95f, 0.86f, 1f);   // 胜：浅绿
+    private static readonly Color LoseRowBg = new(0.99f, 0.87f, 0.88f, 1f);  // 负：浅红
 
     public override void _Ready()
     {
@@ -30,9 +32,12 @@ public partial class RecordsWindow : Window
 
         _list.Columns = 3;
         _list.HideRoot = true;
+        _list.ColumnTitlesVisible = true;
         _list.SetColumnTitle(0, "编号");
         _list.SetColumnTitle(1, "胜负");
         _list.SetColumnTitle(2, "+/-");
+        for (int col = 0; col < 3; col++)
+            _list.SetColumnTitleAlignment(col, HorizontalAlignment.Center);
         _list.SetColumnExpand(0, false);
         _list.SetColumnExpand(1, false);
         _list.SetColumnExpand(2, true);
@@ -83,6 +88,16 @@ public partial class RecordsWindow : Window
                 item.SetText(1, result);
                 item.SetText(2, delta);
                 item.SetMetadata(0, i);
+                // 表格内容居中对齐
+                for (int col = 0; col < 3; col++)
+                    item.SetTextAlignment(col, HorizontalAlignment.Center);
+                // 胜场行浅绿底、负场行浅红底（平局保持默认）
+                if (r.WinnerId is not null)
+                {
+                    Color rowBg = win ? WinRowBg : LoseRowBg;
+                    for (int col = 0; col < 3; col++)
+                        item.SetCustomBgColor(col, rowBg, false);
+                }
             }
             _hint.Text = "请从左边的列表中选择一场比赛来查看详细信息。";
             _hint.Visible = true;

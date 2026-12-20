@@ -146,6 +146,9 @@ public partial class Season : Window
                     item.SetText(3, row.GetProperty("rank").GetString());
                     item.SetText(4, row.GetProperty("games").GetInt32().ToString());
                     item.SetText(5, $"{row.GetProperty("winRate").GetDouble()}%");
+                    // 表格内容全部居中对齐
+                    for (int col = 0; col < 6; col++)
+                        item.SetTextAlignment(col, HorizontalAlignment.Center);
                 }
             }
             AddRows("top");
