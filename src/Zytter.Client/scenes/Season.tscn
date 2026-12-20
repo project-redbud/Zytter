@@ -35,6 +35,22 @@ content_margin_top = 12.0
 content_margin_right = 18.0
 content_margin_bottom = 12.0
 
+[sub_resource type="StyleBoxFlat" id="InnerCardStyle"]
+bg_color = Color(1, 0.965, 0.975, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.97, 0.79, 0.85, 1)
+corner_radius_top_left = 10
+corner_radius_top_right = 10
+corner_radius_bottom_right = 10
+corner_radius_bottom_left = 10
+content_margin_left = 16.0
+content_margin_top = 12.0
+content_margin_right = 16.0
+content_margin_bottom = 12.0
+
 [node name="Season" type="Window"]
 layout_mode = 3
 title = "赛季数据"
@@ -118,14 +134,14 @@ theme_override_styles/panel = SubResource("RightPanelStyle")
 
 [node name="RightBox" type="VBoxContainer" parent="Root/Columns/RightPanel"]
 layout_mode = 2
-theme_override_constants/separation = 6
+theme_override_constants/separation = 8
 
 [node name="ServerTag" type="Label" parent="Root/Columns/RightPanel/RightBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = ""
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 20
+theme_override_font_sizes/font_size = 24
 theme_override_colors/font_color = Color(0.2, 0.55, 0.5, 1)
 
 [node name="SeasonTime" type="Label" parent="Root/Columns/RightPanel/RightBox"]
@@ -136,62 +152,106 @@ horizontal_alignment = 1
 theme_override_font_sizes/font_size = 15
 theme_override_colors/font_color = Color(0.55, 0.45, 0.55, 1)
 
+[node name="TopDivider" type="ColorRect" parent="Root/Columns/RightPanel/RightBox"]
+custom_minimum_size = Vector2(0, 2)
+layout_mode = 2
+color = Color(0.97, 0.8, 0.86, 1)
+
 [node name="Username" type="Label" parent="Root/Columns/RightPanel/RightBox"]
 unique_name_in_owner = true
 layout_mode = 2
 text = ""
 horizontal_alignment = 1
-theme_override_font_sizes/font_size = 26
+theme_override_font_sizes/font_size = 28
 theme_override_colors/font_color = Color(0.91, 0.27, 0.38, 1)
 
 [node name="MyHeader" type="Label" parent="Root/Columns/RightPanel/RightBox"]
 layout_mode = 2
 text = "当前赛季数据"
+horizontal_alignment = 1
 theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.91, 0.58, 0.48, 1)
 
-[node name="EloRow" type="Label" parent="Root/Columns/RightPanel/RightBox"]
+[node name="StatsCard" type="PanelContainer" parent="Root/Columns/RightPanel/RightBox"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_styles/panel = SubResource("InnerCardStyle")
+
+[node name="StatsBox" type="VBoxContainer" parent="Root/Columns/RightPanel/RightBox/StatsCard"]
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 4
+
+[node name="EloRow" type="Label" parent="Root/Columns/RightPanel/RightBox/StatsCard/StatsBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 3
 text = "Elo：—"
-theme_override_font_sizes/font_size = 17
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
 
-[node name="RankRow" type="Label" parent="Root/Columns/RightPanel/RightBox"]
+[node name="RankRow" type="Label" parent="Root/Columns/RightPanel/RightBox/StatsCard/StatsBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 3
 text = "Rank：—"
-theme_override_font_sizes/font_size = 17
+vertical_alignment = 1
+autowrap_mode = 2
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
 
-[node name="PlaceRow" type="Label" parent="Root/Columns/RightPanel/RightBox"]
+[node name="RatingRow" type="Label" parent="Root/Columns/RightPanel/RightBox/StatsCard/StatsBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "定级赛：—"
-theme_override_font_sizes/font_size = 17
+size_flags_vertical = 3
+text = "Rating：—"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
 
-[node name="GamesRow" type="Label" parent="Root/Columns/RightPanel/RightBox"]
+[node name="GamesRow" type="Label" parent="Root/Columns/RightPanel/RightBox/StatsCard/StatsBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 3
 text = "赛季场次：—"
-theme_override_font_sizes/font_size = 17
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
 
-[node name="WinRow" type="Label" parent="Root/Columns/RightPanel/RightBox"]
+[node name="WinRow" type="Label" parent="Root/Columns/RightPanel/RightBox/StatsCard/StatsBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 3
 text = "赛季胜场：—"
-theme_override_font_sizes/font_size = 17
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
 
-[node name="LoseRow" type="Label" parent="Root/Columns/RightPanel/RightBox"]
+[node name="LoseRow" type="Label" parent="Root/Columns/RightPanel/RightBox/StatsCard/StatsBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 3
 text = "赛季败场：—"
-theme_override_font_sizes/font_size = 17
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
 
-[node name="RateRow" type="Label" parent="Root/Columns/RightPanel/RightBox"]
+[node name="RateRow" type="Label" parent="Root/Columns/RightPanel/RightBox/StatsCard/StatsBox"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_vertical = 3
 text = "赛季胜率：—"
-theme_override_font_sizes/font_size = 17
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
+
+[node name="FooterHint" type="Label" parent="Root/Columns/RightPanel/RightBox"]
+layout_mode = 2
+text = "定级赛需累计胜利 5 局激活段位（失败不计入）"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.6, 0.5, 0.58, 1)
 
 [node name="Status" type="Label" parent="Root"]
 unique_name_in_owner = true

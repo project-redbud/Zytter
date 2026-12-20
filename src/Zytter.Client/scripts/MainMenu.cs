@@ -231,7 +231,14 @@ public partial class MainMenu : Control
                 // 定级赛期间不显示 Elo 数值，统一显示「定级赛」
                 _eloValue.Text = placements > 0 ? "定级赛" : me.GetProperty("elo").GetInt32().ToString();
                 _rankValue.Text = placements > 0 ? "未定级" : me.GetProperty("rank").GetString()!;
-                _placeValue.Text = placements > 0 ? $"{placements}/5" : "已定级";
+                // 第三列显示 Rating（本赛季平均技术评分；尚未打过对局显示 0）
+                int games = me.TryGetProperty("games", out var gamesProp)
+                    ? gamesProp.GetInt32()
+                    : me.GetProperty("wins").GetInt32() + me.GetProperty("losses").GetInt32();
+                double rating = me.TryGetProperty("rating", out var ratingProp) ? ratingProp.GetDouble() : 0;
+                _placeValue.Text = games > 0
+                    ? rating.ToString("0.00", System.Globalization.CultureInfo.InvariantCulture)
+                    : "0";
             }
             catch (Exception ex)
             {
@@ -263,6 +270,7 @@ public partial class MainMenu : Control
 
         _matching = true;
         _matchSeconds = 0;
+        _status.Text = ""; // 清掉上一次匹配遗留的提示（如「比赛已取消。」）
         _match.Visible = false;
         _cancel.Visible = false;
         _exit.Disabled = true;
@@ -309,7 +317,7 @@ public partial class MainMenu : Control
             Net.Instance.RoomId = found.RoomId;
             Net.Instance.Side = found.Side;
             Net.Instance.PlaySfx("startmatch"); // 原版：确认后"正在连接至游戏服务器"音效
-            _status.Text = $"比赛开始！你是 {found.Side} 方，对手：{found.OpponentName}，进入禁选……";
+            _status.Text = $"比赛开始！你是 {found.Side} 方（{BpOrderText(found.Side)}），进入禁选……";
             GetTree().ChangeSceneToFile("res://scenes/Draft.tscn");
         }
         catch (OperationCanceledException)
@@ -346,14 +354,19 @@ public partial class MainMenu : Control
         }
     }
 
+    /// <summary>BP 先后手文案（A 方先手 BP，B 方后手 BP；不暴露对手身份）。</summary>
+    private static string BpOrderText(string side) => side == "A" ? "先手 BP" : "后手 BP";
+
     /// <summary>
-    /// 比赛确认流程：弹窗显示"对手ID"与倒计时 → 接受后发送 AcceptMatch 等待对方；
-    /// 双方确认（MatchConfirmed）返回 true；放弃/超时（DeclineMatch）或对方放弃
-    /// （MatchCancelled）返回 false。弹窗出现时播放 gamematchisready 并保持大厅 BGM。
+    /// 比赛确认流程：弹窗只显示先后手 BP 与倒计时 → 接受后发送 AcceptMatch 等待对方；
+    /// 双方确认（MatchConfirmed）返回 true；放弃/超时（DeclineMatch）或对方放弃/服务器超时
+    /// （MatchCancelled，即使还在倒计时阶段也立即生效）返回 false。
+    /// 弹窗出现时播放 gamematchisready 并保持大厅 BGM。
     /// </summary>
     private async Task<bool> ShowAcceptFlowAsync(MatchFoundDto found)
     {
-        var confirmTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        // true = MatchConfirmed；false = MatchCancelled
+        var outcome = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
 
         IDisposable? okSub = null;
         IDisposable? cancelSub = null;
@@ -361,62 +374,83 @@ public partial class MainMenu : Control
         {
             okSub = Net.Instance.Lobby!.On<MatchConfirmedDto>("MatchConfirmed", m =>
             {
-                if (m.RoomId == found.RoomId) confirmTcs.TrySetResult(true);
+                if (m.RoomId == found.RoomId) outcome.TrySetResult(true);
                 return Task.CompletedTask;
             });
             cancelSub = Net.Instance.Lobby!.On<MatchCancelledDto>("MatchCancelled", m =>
             {
                 if (m.RoomId == found.RoomId)
                 {
-                    _status.Text = m.Reason;
-                    confirmTcs.TrySetResult(false);
+                    if (!string.IsNullOrWhiteSpace(m.Reason))
+                        _status.Text = m.Reason;
+                    outcome.TrySetResult(false);
                 }
                 return Task.CompletedTask;
             });
 
-            // 弹窗出现：显示对手、播放就绪音效并确保大厅 BGM 在播
-            _confirmInfo.Text = $"对手：{found.OpponentName}\n你是 {found.Side} 方";
+            // 弹窗出现：只显示先后手 BP、播放就绪音效并确保大厅 BGM 在播
+            _confirmInfo.Text = $"你是 {found.Side} 方\n{BpOrderText(found.Side)}";
             _acceptBtn.Disabled = false;
             _declineBtn.Disabled = false;
             _matchConfirmOverlay.Visible = true;
             Net.Instance.PlaySfx("gamematchisready");
             Net.Instance.PlayLobbyBgm();
 
-            // 等待用户决策（接受/放弃/15 秒超时）
+            // 等待用户决策（接受/放弃/15 秒超时），同时监听服务器提前取消（对方拒绝/超时）
             _acceptTcs = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
             _acceptRemaining = 15;
             _confirmCountdown.Text = "接受比赛倒计时：15 秒";
-            bool decided = await _acceptTcs.Task;
+            var acceptTask = _acceptTcs.Task;
+            var first = await Task.WhenAny(acceptTask, outcome.Task);
             _acceptTcs = null;
+            if (first == outcome.Task)
+                return await outcome.Task; // 服务器已取消本场：立即收起弹窗结束流程
 
+            bool decided = await acceptTask;
             if (!decided)
             {
-                // 放弃或超时：通知服务器整体取消
+                // 放弃或本地倒计时超时：通知服务器整体取消
+                _confirmCountdown.Text = "正在取消比赛……";
                 await DeclineMatchAsync(found.RoomId);
                 return false;
             }
 
-            // 已接受：向服务器登记接受（此前缺失，导致人机对战永远等不到双方确认）
+            // 已接受：向服务器登记接受（失败或超时则立即结束等待，服务器侧超时兜底）
+            _acceptBtn.Disabled = true;
+            _declineBtn.Disabled = true;
+            _confirmCountdown.Text = "等待对方接受比赛...";
             try
             {
                 await Net.Instance.EnsureLobbyAsync();
-                await Net.Instance.Lobby!.InvokeAsync("AcceptMatch", found.RoomId, Net.Instance.Token);
+                bool ok = await Net.Instance.Lobby!.InvokeAsync<bool>("AcceptMatch", found.RoomId, Net.Instance.Token)
+                    .WaitAsync(TimeSpan.FromSeconds(6));
+                if (!ok)
+                {
+                    outcome.TrySetResult(false);
+                    return await outcome.Task;
+                }
             }
             catch
             {
-                // 接受登记失败：服务器 15 秒超时兜底会取消本场
+                outcome.TrySetResult(false);
+                return await outcome.Task;
             }
 
-            // 等待对方接受
-            _confirmCountdown.Text = "等待对方接受比赛...";
-            _acceptBtn.Disabled = true;
-            _declineBtn.Disabled = true;
-            return await confirmTcs.Task;
+            // 等待对方接受（MatchConfirmed）或取消（MatchCancelled）；最多再等 20 秒兜底
+            try
+            {
+                return await outcome.Task.WaitAsync(TimeSpan.FromSeconds(20));
+            }
+            catch (TimeoutException)
+            {
+                return false;
+            }
         }
         finally
         {
             okSub?.Dispose();
             cancelSub?.Dispose();
+            _acceptTcs = null;
             _matchConfirmOverlay.Visible = false;
         }
     }
@@ -426,11 +460,12 @@ public partial class MainMenu : Control
         try
         {
             await Net.Instance.EnsureLobbyAsync();
-            await Net.Instance.Lobby!.InvokeAsync("DeclineMatch", roomId, Net.Instance.Token);
+            await Net.Instance.Lobby!.InvokeAsync("DeclineMatch", roomId, Net.Instance.Token)
+                .WaitAsync(TimeSpan.FromSeconds(4));
         }
         catch
         {
-            // 通知失败不阻塞本地复位（服务器侧 15 秒超时兜底）
+            // 通知失败/超时不阻塞本地复位（服务器侧 15 秒超时兜底）
         }
     }
 
@@ -440,7 +475,8 @@ public partial class MainMenu : Control
         try
         {
             await Net.Instance.EnsureLobbyAsync();
-            await Net.Instance.Lobby!.InvokeAsync("CancelMatch", Net.Instance.Token);
+            await Net.Instance.Lobby!.InvokeAsync("CancelMatch", Net.Instance.Token)
+                .WaitAsync(TimeSpan.FromSeconds(3));
         }
         catch
         {

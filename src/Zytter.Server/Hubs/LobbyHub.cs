@@ -218,8 +218,9 @@ public sealed class LobbyHub : Hub
             string nameB = await GetUsername(b.AccountId);
             _confirmRegistry.Add(roomId, a.AccountId, b.AccountId, nameA, nameB);
 
-            var resultA = new MatchFoundDto(roomId, BattleSide.A.ToString(), nameB, b.AccountId, b.Roster.ToArray());
-            var resultB = new MatchFoundDto(roomId, BattleSide.B.ToString(), nameA, a.AccountId, a.Roster.ToArray());
+            // 天梯匹配不向客户端暴露对手身份（用户名/账号ID/阵容）：只下发房间号与先后手
+            var resultA = new MatchFoundDto(roomId, BattleSide.A.ToString(), "", 0, Array.Empty<int>());
+            var resultB = new MatchFoundDto(roomId, BattleSide.B.ToString(), "", 0, Array.Empty<int>());
 
             bool sentA = Connections.TryGetValue(a.AccountId, out var connA);
             bool sentB = Connections.TryGetValue(b.AccountId, out var connB);

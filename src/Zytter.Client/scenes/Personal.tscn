@@ -214,12 +214,6 @@ layout_mode = 2
 text = "Rank：—"
 theme_override_font_sizes/font_size = 17
 
-[node name="PlaceRow" type="Label" parent="Root/Columns/RightPanel/RightBox"]
-unique_name_in_owner = true
-layout_mode = 2
-text = "定级赛：—"
-theme_override_font_sizes/font_size = 17
-
 [node name="Status" type="Label" parent="Root"]
 unique_name_in_owner = true
 layout_mode = 2

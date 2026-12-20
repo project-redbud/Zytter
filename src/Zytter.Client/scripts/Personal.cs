@@ -20,7 +20,6 @@ public partial class Personal : Window
     private Label _rateValue = null!;
     private Label _eloRow = null!;
     private Label _rankRow = null!;
-    private Label _placeRow = null!;
     private Label _status = null!;
     private LineEdit _newUsername = null!;
     private LineEdit _oldPassword = null!;
@@ -38,7 +37,6 @@ public partial class Personal : Window
         _rateValue = GetNode<Label>("%RateValue");
         _eloRow = GetNode<Label>("%EloRow");
         _rankRow = GetNode<Label>("%RankRow");
-        _placeRow = GetNode<Label>("%PlaceRow");
         _status = GetNode<Label>("%Status");
         _newUsername = GetNode<LineEdit>("%NewUsername");
         _oldPassword = GetNode<LineEdit>("%OldPassword");
@@ -83,8 +81,9 @@ public partial class Personal : Window
             _rateValue.Text = $"胜率：{me.GetProperty("winRate").GetDouble()}%";
 
             _eloRow.Text = placements > 0 ? "Elo：定级赛" : $"Elo：{elo}（Best：{best}）";
-            _rankRow.Text = placements > 0 ? "Rank：未定级" : $"Rank：{me.GetProperty("rank").GetString()}";
-            _placeRow.Text = placements > 0 ? $"定级赛：还需胜利 {placements} 场才能激活" : "定级赛：已激活";
+            _rankRow.Text = placements > 0
+                ? $"Rank：未定级（还需胜利 {placements} 局激活）"
+                : $"Rank：{me.GetProperty("rank").GetString()}";
         }
         catch (Exception ex)
         {

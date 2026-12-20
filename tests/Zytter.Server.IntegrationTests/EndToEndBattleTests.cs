@@ -78,7 +78,12 @@ public class EndToEndBattleTests
         var foundB = await matchB.Task.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(foundA.RoomId, foundB.RoomId);
         Assert.NotEqual(foundA.Side, foundB.Side);
-        Assert.True(foundA.OpponentId > 0);
+        // 天梯匹配不下发对手身份（用户名/账号ID/阵容），防止客户端暴露对手 UID
+        Assert.Equal(0, foundA.OpponentId);
+        Assert.Equal("", foundA.OpponentName);
+        Assert.Empty(foundA.Roster);
+        Assert.Equal(0, foundB.OpponentId);
+        Assert.Equal("", foundB.OpponentName);
 
         // 2.5 比赛确认：双方都接受后才创建禁选房间（复刻原版接受比赛流程）
         var confirmedA = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);

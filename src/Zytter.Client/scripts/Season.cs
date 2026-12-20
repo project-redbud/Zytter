@@ -18,7 +18,7 @@ public partial class Season : Window
     private Label _username = null!;
     private Label _eloRow = null!;
     private Label _rankRow = null!;
-    private Label _placeRow = null!;
+    private Label _ratingRow = null!;
     private Label _gamesRow = null!;
     private Label _winRow = null!;
     private Label _loseRow = null!;
@@ -34,7 +34,7 @@ public partial class Season : Window
         _username = GetNode<Label>("%Username");
         _eloRow = GetNode<Label>("%EloRow");
         _rankRow = GetNode<Label>("%RankRow");
-        _placeRow = GetNode<Label>("%PlaceRow");
+        _ratingRow = GetNode<Label>("%RatingRow");
         _gamesRow = GetNode<Label>("%GamesRow");
         _winRow = GetNode<Label>("%WinRow");
         _loseRow = GetNode<Label>("%LoseRow");
@@ -100,15 +100,24 @@ public partial class Season : Window
                 : $"赛季时间：{seasonTime}";
             _updatedAt.Text = $"数据统计截至于：{DateTime.Now:yyyy-MM-dd HH:mm:ss}";
 
-            // 左侧排行榜：表格（Tree 六列）
+            // 左侧排行榜：表格（Tree 六列 + 列头）
             _board.Columns = 6;
             _board.HideRoot = true;
+            _board.ColumnTitlesVisible = true;
             _board.SetColumnTitle(0, "排名");
             _board.SetColumnTitle(1, "玩家");
             _board.SetColumnTitle(2, "Elo");
             _board.SetColumnTitle(3, "段位");
             _board.SetColumnTitle(4, "场次");
             _board.SetColumnTitle(5, "胜率");
+            for (int col = 0; col < 6; col++)
+                _board.SetColumnTitleAlignment(col, HorizontalAlignment.Center);
+            _board.SetColumnCustomMinimumWidth(0, 76);
+            _board.SetColumnCustomMinimumWidth(2, 78);
+            _board.SetColumnCustomMinimumWidth(3, 94);
+            _board.SetColumnCustomMinimumWidth(4, 56);
+            _board.SetColumnCustomMinimumWidth(5, 66);
+            _board.SetColumnExpand(1, true);
             _board.Clear();
             await ToSignal(GetTree(), SceneTree.SignalName.ProcessFrame);
             // 必须显式建一个隐藏根项再把数据行挂为子项；否则首行会被当成根项隐藏（原 TOP1 消失的原因）
@@ -150,11 +159,19 @@ public partial class Season : Window
             int losses = me.GetProperty("losses").GetInt32();
             int games = wins + losses;
             double winRate = me.GetProperty("winRate").GetDouble();
+            double rating = me.TryGetProperty("rating", out var ratingProp) ? ratingProp.GetDouble() : 0;
+            double bestRating = me.TryGetProperty("bestRating", out var bestRatingProp) ? bestRatingProp.GetDouble() : 0;
+            var inv = System.Globalization.CultureInfo.InvariantCulture;
 
             _username.Text = me.GetProperty("username").GetString() ?? "";
             _eloRow.Text = placements > 0 ? "Elo：定级赛" : $"Elo：{elo}（Best：{best}）";
-            _rankRow.Text = placements > 0 ? "Rank：未定级" : $"Rank：{me.GetProperty("rank").GetString()}";
-            _placeRow.Text = placements > 0 ? $"定级赛：还需胜利 {placements} 场才能激活" : "定级赛：已激活";
+            // 定级赛提示以括号跟在 Rank 后，仅未定级时显示（需累计胜利 X 局激活）
+            _rankRow.Text = placements > 0
+                ? $"Rank：未定级（还需胜利 {placements} 局激活）"
+                : $"Rank：{me.GetProperty("rank").GetString()}";
+            _ratingRow.Text = games > 0
+                ? $"Rating：{rating.ToString("0.00", inv)}（Best：{bestRating.ToString("0.00", inv)}）"
+                : "Rating：0（Best：0）";
             _gamesRow.Text = $"赛季场次：{games}";
             _winRow.Text = $"赛季胜场：{wins}";
             _loseRow.Text = $"赛季败场：{losses}";

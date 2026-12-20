@@ -85,7 +85,7 @@ public partial class SettlementWindow : Window
         if (placements > 0)
         {
             _summaryElo.Text = "Elo：定级赛";
-            _summaryRank.Text = $"定级赛剩余：{placements} 局";
+            _summaryRank.Text = $"定级赛：还需胜利 {placements} 局激活";
             _summaryRank.TooltipText = $"再获得 {placements} 局天梯匹配的胜利以激活段位评价";
         }
         else

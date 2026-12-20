@@ -128,7 +128,7 @@ public partial class RecordsWindow : Window
         }
         else
         {
-            _summaryElo.Text = "本场比赛为定级赛，天梯积分已隐藏。";
+            _summaryElo.Text = "本场比赛为定级赛（累计胜利 5 局激活段位），天梯积分已隐藏。";
         }
         _gameInfo.Text = $"{Net.Instance.Username} - {r.ServerName} - {r.HostIp} - {MatchRecordsApi.FormatTime(r.CreatedAt)}";
     }

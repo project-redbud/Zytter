@@ -202,6 +202,10 @@ app.MapGet("/season/me", async (string token, IDbContextFactory<AppDbContext> fa
         a.Losses,
         Games = games,
         WinRate = Math.Round(winRate * 100, 1),
+        // 当前平均技术评分（本赛季累计）与历史最高
+        Rating = Math.Round(a.Rating, 2),
+        BestRating = Math.Round(a.BestRating, 2),
+        RatingGames = a.RatingGames,
     });
 });
 

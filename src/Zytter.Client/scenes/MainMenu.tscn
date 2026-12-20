@@ -96,7 +96,7 @@ text = ""
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.9412, 0.502, 0.502, 1)
 theme_override_font_sizes/font_size = 20
-tooltip_text = "天梯积分"
+tooltip_text = "天梯积分（定级赛需累计胜利 5 局激活）"
 
 [node name="RankValue" type="Label" parent="."]
 unique_name_in_owner = true
@@ -122,7 +122,7 @@ text = ""
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.9412, 0.502, 0.502, 1)
 theme_override_font_sizes/font_size = 20
-tooltip_text = "定级赛剩余胜场（打赢 5 局激活段位）"
+tooltip_text = "Rating：本赛季平均技术评分（尚未对局显示 0）"
 
 [node name="EloHeader" type="Label" parent="."]
 layout_mode = 1
@@ -154,11 +154,11 @@ offset_left = 493.0
 offset_top = 331.0
 offset_right = 557.0
 offset_bottom = 376.0
-text = "定级"
+text = "Rating"
 horizontal_alignment = 1
 theme_override_colors/font_color = Color(0.8588, 0.4392, 0.5765, 1)
 theme_override_font_sizes/font_size = 18
-tooltip_text = "定级赛剩余胜场"
+tooltip_text = "Rating：本赛季平均技术评分"
 
 [node name="AdTip" type="Label" parent="."]
 unique_name_in_owner = true
