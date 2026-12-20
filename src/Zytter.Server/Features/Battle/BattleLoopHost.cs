@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.SignalR;
 using Zytter.Core.Ai;
+using Zytter.Core.Battle;
 using Zytter.Server.Features.Battle;
 using Zytter.Server.Hubs;
 
@@ -44,10 +45,19 @@ public sealed class BattleLoopHost : BackgroundService
                     room.WithSession(s =>
                     {
                         s.Tick(TickInterval.TotalSeconds);
+                        if (s.IsFinished) return;
 
-                        // 人机对战：驱动 AI 侧决策（与玩家命令共用房间门锁，串行安全）
-                        if (room.IsAi && !s.IsFinished)
-                            _ai.TickBattle(s, room.AiSide, room.Id);
+                        // 人机对战：驱动 AI 侧决策；托管：驱动开启托管的一方（与玩家命令共用房间门锁，串行安全）
+                        var aiSides = new HashSet<BattleSide>();
+                        if (room.IsAi)
+                            aiSides.Add(room.AiSide);
+                        foreach (var side in new[] { BattleSide.A, BattleSide.B })
+                        {
+                            if (s.IsAutoPlay(side))
+                                aiSides.Add(side);
+                        }
+                        foreach (var side in aiSides)
+                            _ai.TickBattle(s, side, room.Id);
                     });
 
                     var events = room.DrainEvents();

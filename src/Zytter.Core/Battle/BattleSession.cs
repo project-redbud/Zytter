@@ -44,6 +44,9 @@ public sealed record PauseCommand(BattleSide Side, bool Resume) : BattleCommand(
 /// <summary>投降（第 13 回合起可用）。</summary>
 public sealed record SurrenderCommand(BattleSide Side) : BattleCommand(Side);
 
+/// <summary>开启/关闭托管（由服务器按 AI 决策自动行动、购物、穿戴、复苏与选结晶）。</summary>
+public sealed record SetAutoPlayCommand(BattleSide Side, bool Enabled) : BattleCommand(Side);
+
 /// <summary>
 /// 权威对局引擎：一场 1v1 对局的全部规则。
 /// 客户端只提交 <see cref="BattleCommand"/>，引擎校验并推进状态、产出 <see cref="BattleEvent"/> 流。
@@ -94,6 +97,16 @@ public sealed class BattleSession
     public bool IsFinished => Phase == BattlePhase.Ended;
     public BattleSide? Winner { get; private set; }
     public VictoryReason? WinReason { get; private set; }
+
+    /// <summary>双方托管状态（玩家可随时开启/关闭；开启后由 AiDriver 每拍驱动该方）。</summary>
+    private readonly Dictionary<BattleSide, bool> _autoPlay = new()
+    {
+        [BattleSide.A] = false,
+        [BattleSide.B] = false,
+    };
+
+    /// <summary>该方当前是否处于托管状态。</summary>
+    public bool IsAutoPlay(BattleSide side) => _autoPlay[side];
 
     private readonly Dictionary<BattleSide, PlayerAction?> _pendingActions = new();
     private readonly List<BattleEvent> _log = new();
@@ -338,7 +351,7 @@ public sealed class BattleSession
             Emit(new ShopOpenedEvent(NextSeq(), side, grant, shopping));
 
             if (growThisRound)
-                ApplyGrowth(player);
+                ApplyGrowth(side, player);
         }
         if (growThisRound)
         {
@@ -348,12 +361,19 @@ public sealed class BattleSession
         SetPhase(BattlePhase.Shop, NextRound < Config.InitialRoundLimit ? Config.ShopSeconds : Config.ShopOvertimeSeconds);
     }
 
-    /// <summary>商店成长：当前英雄 +生命上限/+5% 物理减免（heroup 由调用方统一 +1）。</summary>
-    private void ApplyGrowth(BattlePlayer player)
+    /// <summary>商店成长：当前英雄 +生命上限/+5% 物理减免，同时回复等量生命（原版 heroup 行为）。</summary>
+    private void ApplyGrowth(BattleSide side, BattlePlayer player)
     {
         int hpBonus = GrowthLevel switch { 0 => 4, 1 => 4, 2 => 5, 3 => 5, _ => 0 };
-        player.Current?.Stats.AddMaxHp(hpBonus);
-        player.Current?.Stats.AddPhysicalDamageReduction(0.05);
+        var current = player.Current;
+        if (current is null) return;
+
+        current.Stats.AddMaxHp(hpBonus);
+        // 上限提升的同一时刻回复对应生命值（满血时同步抬升当前生命，残血时也会等量回复）
+        int actual = current.Stats.AddHp(hpBonus);
+        if (actual > 0)
+            Emit(new HealedEvent(NextSeq(), side, current.Id, actual));
+        current.Stats.AddPhysicalDamageReduction(0.05);
     }
 
     private void CloseShop()
@@ -406,11 +426,13 @@ public sealed class BattleSession
     {
         SetPhase(BattlePhase.Resolving, Config.ResolveSeconds);
 
-        // 1. 行动排序：先手特权层级 → 行动力 → 房主先手
+        // 1. 行动排序：先手特权层级 → 行动力 → 平手时按回合交替先手
+        //    （奇数战斗回合 A 方先手、偶数战斗回合 B 方先手，避免房主固定先手优势）
+        var tieFirst = Round % 2 == 1 ? BattleSide.A : BattleSide.B;
         var order = new[] { BattleSide.A, BattleSide.B }
             .OrderByDescending(side => PriorityOf(side))
             .ThenByDescending(side => EffectiveActionPower(side))
-            .ThenBy(side => side) // 平手房主（A）先
+            .ThenBy(side => side == tieFirst ? 0 : 1)
             .ToList();
 
         // 2. 分拍执行：第一位立即结算，第二位延迟 SecondActionDelaySeconds 再结算（展示先手结果）
@@ -1163,6 +1185,9 @@ public sealed class BattleSession
             case SurrenderCommand surrender:
                 Surrender(surrender.Side);
                 break;
+            case SetAutoPlayCommand autoPlay:
+                SetAutoPlay(autoPlay.Side, autoPlay.Enabled);
+                break;
             default:
                 throw new RuleViolationException("unknown_command");
         }
@@ -1173,6 +1198,14 @@ public sealed class BattleSession
 
     /// <summary>该方是否已在当前行动阶段锁定行动。供服务器侧 AI 驱动使用。</summary>
     public bool HasPendingAction(BattleSide side) => _pendingActions.ContainsKey(side);
+
+    /// <summary>切换托管状态（幂等；状态变化时广播事件，驱动方由服务器/离线宿主按 IsAutoPlay 驱动）。</summary>
+    private void SetAutoPlay(BattleSide side, bool enabled)
+    {
+        if (_autoPlay[side] == enabled) return;
+        _autoPlay[side] = enabled;
+        Emit(new AutoPlayChangedEvent(NextSeq(), side, enabled));
+    }
 
     private void SubmitAction(BattleSide side, PlayerAction action)
     {

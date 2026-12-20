@@ -8,7 +8,7 @@ namespace Zytter.Core.Tests;
 public class ShopGrowthTests
 {
     [Fact]
-    public void GrowthCountsOncePerShopRoundAndRaisesCapOnly()
+    public void GrowthCountsOncePerShopRoundAndHealsWithCapIncrease()
     {
         var session = BattleTestHelper.CreateSession(); // A=奕阳(31) B=罗天杰(33)
         BattleTestHelper.EnterActionPhase(session, 5);
@@ -17,11 +17,26 @@ public class ShopGrowthTests
         Assert.Equal(BattlePhase.Shop, session.Phase);
         // 第 6 回合商店成长只计数一次（此前双方循环各 +1 导致 heroup 翻倍）
         Assert.Equal(1, session.GrowthLevel);
-        // 双方当前英雄：上限 +4、当前血量不变（成长只动上限）
+        // 双方当前英雄：上限 +4，同时回复对应生命（原版成长）
         Assert.Equal(31 + 4, session.PlayerA.Current!.Stats.MaxHp);
-        Assert.Equal(31, session.PlayerA.Current!.Stats.Hp);
+        Assert.Equal(31 + 4, session.PlayerA.Current!.Stats.Hp);
         Assert.Equal(33 + 4, session.PlayerB.Current!.Stats.MaxHp);
-        Assert.Equal(33, session.PlayerB.Current!.Stats.Hp);
+        Assert.Equal(33 + 4, session.PlayerB.Current!.Stats.Hp);
+        Assert.Contains(session.Log, e => e is HealedEvent { Side: BattleSide.A, Amount: 4 });
+        Assert.Contains(session.Log, e => e is HealedEvent { Side: BattleSide.B, Amount: 4 });
+    }
+
+    [Fact]
+    public void GrowthAlsoHealsWoundedHeroByCapIncrease()
+    {
+        var session = BattleTestHelper.CreateSession(); // A=奕阳(31) B=罗天杰(33)
+        BattleTestHelper.EnterActionPhase(session, 5);
+        session.PlayerA.Current!.Stats.AddHp(-10); // 21/31，仍非低血保底线内
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+
+        Assert.Equal(BattlePhase.Shop, session.Phase);
+        Assert.Equal(31 + 4, session.PlayerA.Current!.Stats.MaxHp);
+        Assert.Equal(21 + 4, session.PlayerA.Current!.Stats.Hp); // 上限 +4 同时回复 4 点
     }
 
     [Fact]

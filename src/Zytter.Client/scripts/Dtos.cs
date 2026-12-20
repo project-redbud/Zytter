@@ -21,7 +21,7 @@ public sealed record BattleSnapshotDto(
     double PhaseRemainingSeconds, string[] TeamA, string[] TeamB, int[] RosterA, int[] RosterB,
     string MyHeroName, int MyHeroId, int MyHp, int MyMaxHp, int MyMp, int MyMaxMp,
     string EnemyHeroName, int EnemyHeroId, int EnemyHp, int EnemyMaxHp, int EnemyMp, int EnemyMaxMp,
-    long LastSeq);
+    long LastSeq, bool MyAutoPlay = false);
 
 public sealed record ActionDto(string Kind, string? Slot = null, int? ItemId = null, bool ChainQ = false);
 

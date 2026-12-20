@@ -44,7 +44,8 @@ public sealed record BattleSnapshotDto(
     int EnemyMaxHp,
     int EnemyMp,
     int EnemyMaxMp,
-    long LastSeq);
+    long LastSeq,
+    bool MyAutoPlay = false);
 
 /// <summary>禁选快照（加入禁选房间时补发当前状态）。</summary>
 public sealed record DraftSnapshotDto(

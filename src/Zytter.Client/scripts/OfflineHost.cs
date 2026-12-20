@@ -122,7 +122,12 @@ public partial class OfflineHost : Node
                 _battleAccum -= TickSeconds;
                 _battle.Tick(TickSeconds);
                 if (!_battle.IsFinished)
+                {
+                    // 电脑（B）始终由 AI 驱动；玩家开托管时 A 也由同一驱动实例按 (房间,方) 独立状态驱动
                     _ai.TickBattle(_battle, BattleSide.B, _roomId);
+                    if (_battle.IsAutoPlay(BattleSide.A))
+                        _ai.TickBattle(_battle, BattleSide.A, _roomId);
+                }
                 FlushBattleEvents();
             }
         }
@@ -278,6 +283,9 @@ public partial class OfflineHost : Node
                     throw new HubException($"第 {session.Config.SurrenderMinRound} 回合起才可投降");
                 }
                 break;
+            case "SetAutoPlay":
+                session.Execute(new SetAutoPlayCommand(BattleSide.A, Convert.ToBoolean(args[1])));
+                break;
             default:
                 throw new HubException("离线模式不支持该操作");
         }
@@ -304,7 +312,8 @@ public partial class OfflineHost : Node
             session.PlayerB.Roster.Select(h => h.Id).ToArray(),
             my?.Hero.Name ?? "", my?.Hero.Id ?? 0, my?.Stats.Hp ?? 0, my?.Stats.MaxHp ?? 0, my?.Stats.Mp ?? 0, my?.Stats.MaxMp ?? 0,
             enemy?.Hero.Name ?? "", enemy?.Hero.Id ?? 0, enemy?.Stats.Hp ?? 0, enemy?.Stats.MaxHp ?? 0, enemy?.Stats.Mp ?? 0, enemy?.Stats.MaxMp ?? 0,
-            session.Log.Count > 0 ? session.Log[^1].Seq : 0);
+            session.Log.Count > 0 ? session.Log[^1].Seq : 0,
+            session.IsAutoPlay(BattleSide.A));
     }
 
     private static PlayerAction ToPlayerAction(ActionDto dto) => dto.Kind switch

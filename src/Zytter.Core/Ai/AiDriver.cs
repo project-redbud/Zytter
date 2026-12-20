@@ -20,8 +20,8 @@ public sealed class AiDriver
     /// <summary>禁选阶段 AI 使用的随机源。默认线程共享；平衡性测试脚本可注入固定种子以复现实验。</summary>
     public Random Rng { get; set; } = Random.Shared;
 
-    /// <summary>房间 → 已购物的 NextRound（每个商店回合只购物一次）。</summary>
-    private readonly ConcurrentDictionary<Guid, int> _shoppedRound = new();
+    /// <summary>(房间, 方) → 已购物的 NextRound（每方每个商店回合只购物一次，同一驱动可同时托管/对战双方）。</summary>
+    private readonly ConcurrentDictionary<(Guid RoomId, BattleSide Side), int> _shoppedRound = new();
 
     /// <summary>每个禁选会话本局 AI 选定的体系策略（会话结束自动回收）。</summary>
     private sealed class DraftPlanState
@@ -190,7 +190,8 @@ public sealed class AiDriver
     /// <summary>商店回合购物：同一商店回合内按优先级连续购买，直到没有想买/买不起的物品。</summary>
     private void HandleShop(BattleSession session, BattleSide aiSide, Guid roomId)
     {
-        if (_shoppedRound.TryGetValue(roomId, out int done) && done == session.NextRound)
+        var key = (roomId, aiSide);
+        if (_shoppedRound.TryGetValue(key, out int done) && done == session.NextRound)
             return;
 
         for (int step = 0; step < 10; step++)
@@ -211,7 +212,7 @@ public sealed class AiDriver
             }
         }
 
-        _shoppedRound[roomId] = session.NextRound;
+        _shoppedRound[key] = session.NextRound;
     }
 
     /// <summary>结晶之力就绪时选择分支（默认分支 1）。</summary>
@@ -229,6 +230,10 @@ public sealed class AiDriver
         catch (RuleViolationException) { /* 已选择时忽略 */ }
     }
 
-    /// <summary>房间清理时释放其状态。</summary>
-    public void Forget(Guid roomId) => _shoppedRound.TryRemove(roomId, out _);
+    /// <summary>房间清理时释放其状态（双方）。</summary>
+    public void Forget(Guid roomId)
+    {
+        _shoppedRound.TryRemove((roomId, BattleSide.A), out _);
+        _shoppedRound.TryRemove((roomId, BattleSide.B), out _);
+    }
 }

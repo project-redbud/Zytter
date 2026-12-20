@@ -17,7 +17,7 @@ public sealed record BattleSnapshotDto(Guid RoomId, string Side, int Round, int 
     double PhaseRemainingSeconds, string[] TeamA, string[] TeamB, int[] RosterA, int[] RosterB,
     string MyHeroName, int MyHeroId, int MyHp, int MyMaxHp, int MyMp, int MyMaxMp,
     string EnemyHeroName, int EnemyHeroId, int EnemyHp, int EnemyMaxHp, int EnemyMp, int EnemyMaxMp,
-    long LastSeq);
+    long LastSeq, bool MyAutoPlay = false);
 public sealed record ActionDto(string Kind, string? Slot = null, int? ItemId = null, bool ChainQ = false);
 public sealed record DraftSnapshotDto(Guid RoomId, string Side, string Phase, int StepIndex, double StepRemainingSeconds,
     int[] HeroPool, int[] BansA, int[] BansB, int[] PicksA, int[] PicksB);
@@ -157,8 +157,10 @@ public class EndToEndBattleTests
         await WaitUntilAsync(() => eventsA.Any(e => e is RoundStartedEvent), TimeSpan.FromSeconds(35));
         await WaitUntilAsync(() => eventsA.Any(e => e is PhaseChangedEvent { Phase: BattlePhase.Action }), TimeSpan.FromSeconds(40));
 
-        // 5. 双方普攻 → 应产生伤害事件与回合结束金币事件
-        await battleA.InvokeAsync("SubmitAction", loginA.Token!, new ActionDto("attack"));
+        // 5. A 开启托管 → 服务器自动提交 A 行动；B 普攻 → 产生伤害事件与回合结束金币事件
+        await battleA.InvokeAsync("SetAutoPlay", loginA.Token!, true);
+        await WaitUntilAsync(() => eventsA.Any(e => e is AutoPlayChangedEvent { Side: BattleSide.A, Enabled: true }), TimeSpan.FromSeconds(10));
+        await WaitUntilAsync(() => eventsA.Any(e => e is ActionLockedEvent { Side: BattleSide.A }), TimeSpan.FromSeconds(10));
         await battleB.InvokeAsync("SubmitAction", regB.Token!, new ActionDto("attack"));
 
         await WaitUntilAsync(() => eventsA.Any(e => e is DamageDealtEvent), TimeSpan.FromSeconds(15));

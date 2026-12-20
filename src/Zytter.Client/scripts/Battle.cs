@@ -38,6 +38,8 @@ public partial class Battle : Control
     private Button _confirm = null!;
     private Button _skip = null!;
     private Button _surrender = null!;
+    private Button _autoPlayBtn = null!;
+    private bool _autoPlay;
 
     /// <summary>规则常量（与服务器 BattleConfig 默认值一致）：投降最早可用的回合数。</summary>
     private static readonly BattleConfig SurrenderRule = new();
@@ -196,6 +198,7 @@ public partial class Battle : Control
         _confirm = GetNode<Button>("%Confirm");
         _skip = GetNode<Button>("%Skip");
         _surrender = GetNode<Button>("%Surrender");
+        _autoPlayBtn = GetNode<Button>("%AutoPlay");
         _itemBoxBtn = GetNode<Button>("%ItemBoxBtn");
         _shopPanel = GetNode<PanelContainer>("%ShopPanel");
         _itemBoxPanel = GetNode<PanelContainer>("%ItemBoxPanel");
@@ -256,6 +259,7 @@ public partial class Battle : Control
         _skip.Pressed += OnSkipPressed;
         _surrender.Pressed += OnSurrenderPressed;
         _surrender.Disabled = true; // 第 SurrenderMinRound 回合起才可投降
+        _autoPlayBtn.Toggled += OnAutoPlayToggled;
         _itemBoxBtn.Pressed += OnItemBoxToggle;
         _chatSend.Pressed += () => _ = SendChatAsync();
         _chatInput.TextSubmitted += text => { _ = SendChatAsync(); };
@@ -327,7 +331,7 @@ public partial class Battle : Control
 
     private void OnSkipPressed()
     {
-        if (!_inActionPhase || _actionLocked) return;
+        if (!_inActionPhase || _actionLocked || _autoPlay) return;
         GetNode<Label>("%ConfirmLabel").Text = "确定本回合放弃行动吗？";
         _pendingConfirm = "skip";
         _confirmPanel.Visible = true;
@@ -394,6 +398,7 @@ public partial class Battle : Control
 
             _mySide = snap.Side;
             _snapshotSeq = snap.LastSeq;
+            _autoPlay = snap.MyAutoPlay;
             // 从权威快照恢复当前阶段与剩余秒数（含热身 20 秒倒计时，否则要等首个 PhaseChanged 才有秒数）
             if (Enum.TryParse<BattlePhase>(snap.Phase, true, out var snapPhase))
             {
@@ -402,7 +407,6 @@ public partial class Battle : Control
                 _inActionPhase = snapPhase == BattlePhase.Action;
                 _inShopPhase = snapPhase == BattlePhase.Shop;
                 _phaseLabel.Text = $"{PhaseName(snapPhase)}（{Math.Max(0, Math.Ceiling(_phaseRemaining)):0} 秒）";
-                SetActionsEnabled(_inActionPhase);
             }
             var enemySide = snap.Side == "A" ? "B" : "A";
             _rosterSizes[snap.Side] = snap.Side == "A" ? snap.RosterA.Length : snap.RosterB.Length;
@@ -417,6 +421,7 @@ public partial class Battle : Control
             ReconfigureSkillButtons();
             UpdateAllLabels();
             UpdateScoreBoard();
+            ApplyAutoPlayUi();
             AppendLog($"已加入对局（第 {snap.Round} 回合，上限 {snap.RoundLimit}，你是 {snap.Side} 方）");
         }
         catch (Exception ex)
@@ -598,13 +603,15 @@ public partial class Battle : Control
                     _actionLocked = false;
                     _pendingAction = null;
                     _phaseRemaining = phase.RemainingSeconds;
-                    SetActionsEnabled(_inActionPhase);
-                    _selection.Text = "点击技能/普攻选择本回合行动，再点【确定】提交";
+                    ApplyAutoPlayUi();
+                    _selection.Text = _autoPlay && _inActionPhase
+                        ? "托管中：AI 正在自动行动（点击【托管中】可取消）"
+                        : "点击技能/普攻选择本回合行动，再点【确定】提交";
                     if (phase.Phase != BattlePhase.Shop)
                     {
                         _shopPanel.Visible = false; // 商店阶段结束自动关闭
                     }
-                    if (Net.Instance.IsBot && _inActionPhase)
+                    if (Net.Instance.IsBot && _inActionPhase && !_autoPlay)
                     {
                         _ = Task.Run(async () =>
                         {
@@ -871,6 +878,12 @@ public partial class Battle : Control
                 if (live && crystal.Side.ToString() == _mySide)
                 {
                     AppendLog("★ 结晶之力已激活！请选择分支。", "gold");
+                    if (_autoPlay)
+                    {
+                        AppendLog("托管中：由 AI 自动选择结晶分支。", "gold");
+                        _crystalPanel.Visible = false;
+                        break;
+                    }
                     var texts = CrystalBranchTexts(_units[_mySide].HeroId);
                     var branchButtons = new[] { (_branch1, texts[0]), (_branch2, texts[1]), (_branch3, texts[2]) };
                     foreach (var (button, text) in branchButtons)
@@ -897,6 +910,22 @@ public partial class Battle : Control
                     }
                 }
                 break;
+            case ActionLockedEvent locked:
+                if (live && locked.Side.ToString() == _mySide)
+                {
+                    _actionLocked = true;
+                    _pendingAction = null;
+                    SetActionsEnabled(false);
+                }
+                break;
+            case AutoPlayChangedEvent auto:
+                AppendLog(auto.Enabled ? $"{SideName(auto.Side)}开启了托管" : $"{SideName(auto.Side)}取消了托管", "gold");
+                if (live && auto.Side.ToString() == _mySide)
+                {
+                    _autoPlay = auto.Enabled;
+                    ApplyAutoPlayUi();
+                }
+                break;
             case PauseStateChangedEvent pause:
                 AppendLog(pause.Paused ? $"⏸ {SideName(pause.Side)}发起了暂停" : "▶ 暂停解除");
                 break;
@@ -911,6 +940,7 @@ public partial class Battle : Control
                         Net.Instance.PlayLoopBgm(w.ToString() == _mySide ? "win" : "lose");
                     }
                     SetActionsEnabled(false);
+                    _autoPlayBtn.Disabled = true;
                     _crystalPanel.Visible = false;
                     _shopPanel.Visible = false;
                     OpenSettlement(ended);
@@ -953,7 +983,7 @@ public partial class Battle : Control
 
     private void OnSkillPressed(SkillSlot slot)
     {
-        if (!_inActionPhase || _actionLocked) return;
+        if (!_inActionPhase || _actionLocked || _autoPlay) return;
         var heroId = _units[_mySide].HeroId;
         var me = _units[_mySide];
         var skill = _catalog.GetSkill(_catalog.GetHero(heroId), slot);
@@ -986,7 +1016,7 @@ public partial class Battle : Control
 
     private void OnAttackPressed()
     {
-        if (!_inActionPhase || _actionLocked) return;
+        if (!_inActionPhase || _actionLocked || _autoPlay) return;
         _pendingAction = new ActionDto("attack");
         _selection.Text = "已选择【普攻】— 点【确定】提交";
     }
@@ -1003,6 +1033,7 @@ public partial class Battle : Control
 
     private async Task SubmitAction(ActionDto action)
     {
+        if (_autoPlay) return; // 托管中由服务器/离线宿主自动提交行动
         if (_actionLocked && action.Kind != "skip") return;
         try
         {
@@ -1058,6 +1089,7 @@ public partial class Battle : Control
         }
 
         ResetShopPreview();
+        if (_autoPlay) _shopConfirmBuy.Disabled = true;
     }
 
     /// <summary>清空商店右侧预览（关闭/刷新/购买完成后调用）。</summary>
@@ -1087,12 +1119,12 @@ public partial class Battle : Control
         bool affordable = gold >= def.Gold;
         _shopPreviewMeta.Text = $"{def.Gold} 金币 ｜ {kind}{ownedText}" + (affordable ? "" : " ｜ 金币不足");
         _shopPreviewDesc.Text = def.Describe;
-        _shopConfirmBuy.Disabled = !affordable || _shopBuying;
+        _shopConfirmBuy.Disabled = _autoPlay || !affordable || _shopBuying;
     }
 
     private async Task ConfirmBuyAsync()
     {
-        if (_selectedShopItemId <= 0 || _shopBuying) return;
+        if (_autoPlay || _selectedShopItemId <= 0 || _shopBuying) return;
         int itemId = _selectedShopItemId;
         var def = _catalog.GetItem(itemId);
         if (_units[_mySide].Gold < def.Gold)
@@ -1777,8 +1809,49 @@ public partial class Battle : Control
 
     private void SetActionsEnabled(bool enabled)
     {
+        bool manual = enabled && !_autoPlay;
         foreach (var button in new[] { _q, _w, _e, _r, _attack, _confirm })
-            button.Disabled = !enabled;
+            button.Disabled = !manual;
+        _skip.Disabled = _autoPlay;
+        _itemBoxBtn.Disabled = _autoPlay;
+    }
+
+    private async void OnAutoPlayToggled(bool pressed)
+    {
+        try
+        {
+            await Net.Instance.Battle!.InvokeAsync("SetAutoPlay", Net.Instance.Token, pressed);
+        }
+        catch (Exception ex)
+        {
+            AppendLog($"切换托管失败：{ex.Message}", "red");
+            _autoPlayBtn.SetPressedNoSignal(_autoPlay);
+        }
+    }
+
+    /// <summary>同步托管按钮/可用状态（开启托管后由服务器或离线宿主自动决策）。</summary>
+    private void ApplyAutoPlayUi()
+    {
+        _autoPlayBtn.SetPressedNoSignal(_autoPlay);
+        _autoPlayBtn.Text = _autoPlay ? "托管中" : "托管";
+        _autoPlayBtn.TooltipText = _autoPlay
+            ? "托管中：AI 自动行动/购物/穿戴/结晶选择，点击可取消"
+            : "开启托管：由 AI 自动行动、商店购物、穿戴装备、复苏与选择结晶之力（可随时取消）";
+        SetActionsEnabled(_inActionPhase && !_actionLocked);
+        _shopConfirmBuy.Disabled = _autoPlay || _shopBuying || _selectedShopItemId <= 0;
+        _branch1.Disabled = _autoPlay;
+        _branch2.Disabled = _autoPlay;
+        _branch3.Disabled = _autoPlay;
+        if (_autoPlay)
+        {
+            _crystalPanel.Visible = false;
+            if (_inActionPhase && !_actionLocked)
+                _selection.Text = "托管中：AI 正在自动行动（点击【托管中】可取消）";
+        }
+        else if (_inActionPhase && !_actionLocked && _pendingAction is null)
+        {
+            _selection.Text = "点击技能/普攻选择本回合行动，再点【确定】提交";
+        }
     }
 
     private async Task SendCommand(string method, params object?[] args)
@@ -1801,6 +1874,7 @@ public partial class Battle : Control
         "Surrender" => "投降",
         "ReviveChoice" => "复苏",
         "Pause" => "暂停",
+        "SetAutoPlay" => "托管",
         _ => method,
     };
 

@@ -53,7 +53,8 @@ public sealed class BattleHub : Hub
             session.PlayerB.Roster.Select(h => h.Id).ToArray(),
             my?.Hero.Name ?? "", my?.Hero.Id ?? 0, my?.Stats.Hp ?? 0, my?.Stats.MaxHp ?? 0, my?.Stats.Mp ?? 0, my?.Stats.MaxMp ?? 0,
             enemy?.Hero.Name ?? "", enemy?.Hero.Id ?? 0, enemy?.Stats.Hp ?? 0, enemy?.Stats.MaxHp ?? 0, enemy?.Stats.Mp ?? 0, enemy?.Stats.MaxMp ?? 0,
-            session.Log.Count > 0 ? session.Log[^1].Seq : 0);
+            session.Log.Count > 0 ? session.Log[^1].Seq : 0,
+            session.IsAutoPlay(side));
 
         // 补发完整事件日志（客户端从零重建状态）
         foreach (var e in session.Log)
@@ -138,6 +139,14 @@ public sealed class BattleHub : Hub
     {
         var (room, side) = await ResolveAsync(token);
         ExecuteRuleChecked(room, new SurrenderCommand(side));
+        await Task.CompletedTask;
+    }
+
+    /// <summary>切换托管：开启后由服务器 AI 自动完成行动/购物/穿戴/复苏/结晶选择，可随时取消。</summary>
+    public async Task SetAutoPlay(string token, bool enabled)
+    {
+        var (room, side) = await ResolveAsync(token);
+        ExecuteRuleChecked(room, new SetAutoPlayCommand(side, enabled));
         await Task.CompletedTask;
     }
 

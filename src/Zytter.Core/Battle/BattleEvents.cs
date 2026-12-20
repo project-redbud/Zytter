@@ -41,6 +41,7 @@ namespace Zytter.Core.Battle;
 [JsonDerivedType(typeof(CrystalChosenEvent), "crystal_chosen")]
 [JsonDerivedType(typeof(PauseStateChangedEvent), "pause_changed")]
 [JsonDerivedType(typeof(SurrenderEvent), "surrender")]
+[JsonDerivedType(typeof(AutoPlayChangedEvent), "auto_play_changed")]
 [JsonDerivedType(typeof(DisconnectedEvent), "disconnected")]
 [JsonDerivedType(typeof(BattleEndedEvent), "battle_ended")]
 public abstract record BattleEvent(long Seq);
@@ -132,6 +133,9 @@ public sealed record CrystalChosenEvent(long Seq, BattleSide Side, int Branch) :
 public sealed record PauseStateChangedEvent(long Seq, BattleSide Side, bool Paused, int RemainingSeconds) : BattleEvent(Seq);
 
 public sealed record SurrenderEvent(long Seq, BattleSide Side) : BattleEvent(Seq);
+
+/// <summary>托管状态变化（开启/关闭自动行动）。</summary>
+public sealed record AutoPlayChangedEvent(long Seq, BattleSide Side, bool Enabled) : BattleEvent(Seq);
 
 public sealed record DisconnectedEvent(long Seq, BattleSide Side) : BattleEvent(Seq);
 

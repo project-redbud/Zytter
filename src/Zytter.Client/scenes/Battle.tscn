@@ -366,6 +366,14 @@ size_flags_horizontal = 3
 text = "投降"
 tooltip_text = "第 13 回合起可投降认负"
 
+[node name="AutoPlay" type="Button" parent="Root/Actions"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "托管"
+toggle_mode = true
+tooltip_text = "开启托管：由 AI 自动行动、商店购物、穿戴装备、复苏与选择结晶之力（可随时取消）"
+
 [node name="ChatBar" type="HBoxContainer" parent="Root"]
 layout_mode = 2
 theme_override_constants/separation = 6

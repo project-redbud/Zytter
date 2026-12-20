@@ -26,6 +26,7 @@ public static class AiBrain
     // ==================== 商店 ====================
 
     // ---- 物品 ID（与 Data/items.json 对应） ----
+    public const int RoundExtendId = 1;
     public const int SmallPotionId = 2;
     private const int RedMoonStaffId = 14;
     private const int RedMoonStaffTier2Id = 27;
@@ -147,6 +148,14 @@ public static class AiBrain
         var catalog = session.Catalog;
         int gold = player.Wallet.Gold;
 
+        // 0. 回合延时道具：最后一个商店回合（如 32 / 37 回合，之后已无商店）且己方劣势时购买 1 次，
+        //    争取 +5 回合翻盘；优势方不浪费金币，每局每玩家限购 1 次
+        if (!player.RoundExtendPurchased && IsLastShopChance(session) && gold >= catalog.GetItem(RoundExtendId).Gold
+            && IsBehind(session, side))
+        {
+            return RoundExtendId;
+        }
+
         // 1. 回血：只买商店即时回复的「回复药」（id 2）；累计买满 3 次后不再买回血
         if (player.SmallPotionPurchased < 3 && me is not null && !me.IsDead
             && me.Stats.Hp < me.Stats.MaxHp * 0.6)
@@ -204,6 +213,30 @@ public static class AiBrain
             return candidate;
         }
         return null;
+    }
+
+    /// <summary>当前商店是否为「最后商店回合」：本回合之后再无商店开放（剩余回合不足 5）。</summary>
+    private static bool IsLastShopChance(BattleSession session) =>
+        session.NextRound + 5 > session.RoundLimit;
+
+    /// <summary>己方是否处于劣势（剩余英雄更少，或人数相同但当前英雄生命百分比明显落后）。</summary>
+    private static bool IsBehind(BattleSession session, BattleSide side)
+    {
+        var me = session.Player(side);
+        var enemy = session.Player(side.Opponent());
+        int myRemaining = me.Roster.Count - me.RosterIndex;
+        int enemyRemaining = enemy.Roster.Count - enemy.RosterIndex;
+        if (myRemaining != enemyRemaining)
+            return myRemaining < enemyRemaining;
+
+        var mc = me.Current;
+        var ec = enemy.Current;
+        if (mc is null || ec is null) return mc is null && ec is not null;
+        if (mc.IsDead != ec.IsDead) return mc.IsDead;
+
+        double myPct = mc.Stats.MaxHp > 0 ? (double)mc.Stats.Hp / mc.Stats.MaxHp : 0;
+        double enemyPct = ec.Stats.MaxHp > 0 ? (double)ec.Stats.Hp / ec.Stats.MaxHp : 0;
+        return myPct + 0.05 < enemyPct;
     }
 
     /// <summary>装备性价比打分（无属性被动给固定分，用于“等”补位排序）。</summary>
