@@ -1929,7 +1929,9 @@ public partial class Battle : Control
             ? BuildExportLogText("结果：对局已结束")
             : _exportLogText;
         if (MatchLogExport.TryExport(content, out string path, out string error))
-            _resultExportHint.Text = $"日志已导出：{path}";
+            _resultExportHint.Text = string.IsNullOrEmpty(error)
+                ? $"日志已导出：{path}"
+                : $"日志已导出：{path}（{error}）";
         else
             _resultExportHint.Text = $"导出失败：{error}";
         _resultExportHint.Visible = true;

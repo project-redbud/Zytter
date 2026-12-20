@@ -108,7 +108,9 @@ public partial class SettlementWindow : Window
             ? "学园激斗事件簿（Zytter）· 对局日志\n（本次对局没有可导出的详细日志）"
             : ExportLogText;
         if (MatchLogExport.TryExport(content, out string path, out string error))
-            _status.Text = $"日志已导出：{path}";
+            _status.Text = string.IsNullOrEmpty(error)
+                ? $"日志已导出：{path}"
+                : $"日志已导出：{path}（{error}）";
         else
             _status.Text = $"导出失败：{error}";
     }
