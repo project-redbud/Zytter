@@ -16,12 +16,15 @@ public sealed record MatchCancelledDto(Guid RoomId, string Reason);
 
 public sealed record JoinBattleRequest(Guid RoomId, string Token);
 
+/// <summary>BP 记录条目（对局日志从禁选阶段开始记录）：Kind=ban/pick，HeroId=0 表示弃权。</summary>
+public sealed record DraftLogEntry(string Kind, string Side, int HeroId);
+
 public sealed record BattleSnapshotDto(
     Guid RoomId, string Side, int Round, int RoundLimit, string Phase,
     double PhaseRemainingSeconds, string[] TeamA, string[] TeamB, int[] RosterA, int[] RosterB,
     string MyHeroName, int MyHeroId, int MyHp, int MyMaxHp, int MyMp, int MyMaxMp,
     string EnemyHeroName, int EnemyHeroId, int EnemyHp, int EnemyMaxHp, int EnemyMp, int EnemyMaxMp,
-    long LastSeq, bool MyAutoPlay = false);
+    long LastSeq, bool MyAutoPlay = false, DraftLogEntry[]? DraftLog = null);
 
 public sealed record ActionDto(string Kind, string? Slot = null, int? ItemId = null, bool ChainQ = false);
 

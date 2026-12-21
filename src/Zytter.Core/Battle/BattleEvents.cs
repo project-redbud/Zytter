@@ -135,7 +135,7 @@ public sealed record RoundEndedEvent(long Seq, int Round, int NextRound) : Battl
 
 public sealed record CrystalReadyEvent(long Seq, BattleSide Side) : BattleEvent(Seq);
 
-public sealed record CrystalChosenEvent(long Seq, BattleSide Side, int Branch) : BattleEvent(Seq);
+public sealed record CrystalChosenEvent(long Seq, BattleSide Side, int Branch, int HeroId = 0, string HeroName = "") : BattleEvent(Seq);
 
 public sealed record PauseStateChangedEvent(long Seq, BattleSide Side, bool Paused, int RemainingSeconds) : BattleEvent(Seq);
 

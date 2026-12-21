@@ -61,13 +61,37 @@ public sealed class BattleHub : Hub
             my?.Hero.Name ?? "", my?.Hero.Id ?? 0, my?.Stats.Hp ?? 0, my?.Stats.MaxHp ?? 0, my?.Stats.Mp ?? 0, my?.Stats.MaxMp ?? 0,
             enemy?.Hero.Name ?? "", enemy?.Hero.Id ?? 0, enemy?.Stats.Hp ?? 0, enemy?.Stats.MaxHp ?? 0, enemy?.Stats.Mp ?? 0, enemy?.Stats.MaxMp ?? 0,
             session.Log.Count > 0 ? session.Log[^1].Seq : 0,
-            session.IsAutoPlay(side));
+            session.IsAutoPlay(side),
+            BuildDraftLog(room.BansA, room.BansB, room.PicksA, room.PicksB));
 
         // 补发完整事件日志（客户端从零重建状态）
         foreach (var e in session.Log)
             await Clients.Caller.SendAsync("Events", new[] { e });
 
         return snapshot;
+    }
+
+    /// <summary>
+    /// 按禁选顺序还原 BP 记录：4 次禁用（A/B/A/B）→ 6 次选用（A/B/A/B/A/B）。
+    /// 用于对局日志从 BP 阶段开始完整记录。
+    /// </summary>
+    private static DraftLogEntry[] BuildDraftLog(
+        IReadOnlyList<int> bansA, IReadOnlyList<int> bansB, IReadOnlyList<int> picksA, IReadOnlyList<int> picksB)
+    {
+        var log = new List<DraftLogEntry>();
+        int banCount = Math.Max(bansA.Count, bansB.Count);
+        for (int i = 0; i < banCount; i++)
+        {
+            if (i < bansA.Count) log.Add(new DraftLogEntry("ban", "A", bansA[i]));
+            if (i < bansB.Count) log.Add(new DraftLogEntry("ban", "B", bansB[i]));
+        }
+        int pickCount = Math.Max(picksA.Count, picksB.Count);
+        for (int i = 0; i < pickCount; i++)
+        {
+            if (i < picksA.Count) log.Add(new DraftLogEntry("pick", "A", picksA[i]));
+            if (i < picksB.Count) log.Add(new DraftLogEntry("pick", "B", picksB[i]));
+        }
+        return log.ToArray();
     }
 
     private BattleRoom GetRoom(long accountId)

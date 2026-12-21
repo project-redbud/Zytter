@@ -313,7 +313,28 @@ public partial class OfflineHost : Node
             my?.Hero.Name ?? "", my?.Hero.Id ?? 0, my?.Stats.Hp ?? 0, my?.Stats.MaxHp ?? 0, my?.Stats.Mp ?? 0, my?.Stats.MaxMp ?? 0,
             enemy?.Hero.Name ?? "", enemy?.Hero.Id ?? 0, enemy?.Stats.Hp ?? 0, enemy?.Stats.MaxHp ?? 0, enemy?.Stats.Mp ?? 0, enemy?.Stats.MaxMp ?? 0,
             session.Log.Count > 0 ? session.Log[^1].Seq : 0,
-            session.IsAutoPlay(BattleSide.A));
+            session.IsAutoPlay(BattleSide.A),
+            BuildDraftLog());
+    }
+
+    /// <summary>按禁选顺序还原 BP 记录（4 禁 A/B 交替 → 6 选 A/B 交替），供对局日志从 BP 开始记录。</summary>
+    private DraftLogEntry[] BuildDraftLog()
+    {
+        if (_draft is null) return Array.Empty<DraftLogEntry>();
+        var log = new List<DraftLogEntry>();
+        int banCount = Math.Max(_draft.BansA.Count, _draft.BansB.Count);
+        for (int i = 0; i < banCount; i++)
+        {
+            if (i < _draft.BansA.Count) log.Add(new DraftLogEntry("ban", "A", _draft.BansA[i]));
+            if (i < _draft.BansB.Count) log.Add(new DraftLogEntry("ban", "B", _draft.BansB[i]));
+        }
+        int pickCount = Math.Max(_draft.PicksA.Count, _draft.PicksB.Count);
+        for (int i = 0; i < pickCount; i++)
+        {
+            if (i < _draft.PicksA.Count) log.Add(new DraftLogEntry("pick", "A", _draft.PicksA[i]));
+            if (i < _draft.PicksB.Count) log.Add(new DraftLogEntry("pick", "B", _draft.PicksB[i]));
+        }
+        return log.ToArray();
     }
 
     private static PlayerAction ToPlayerAction(ActionDto dto) => dto.Kind switch

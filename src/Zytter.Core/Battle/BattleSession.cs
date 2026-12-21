@@ -915,7 +915,7 @@ public sealed class BattleSession
                 foreach (var buffId in new[] { "wind_barrier_stun", "wind_barrier_lim", "ice_cross", "round_square", "rift" })
                 {
                     if (combatant.Buffs.Remove(buffId))
-                        Emit(new BuffRemovedEvent(NextSeq(), side, combatant.Id, buffId, buffId));
+                        Emit(new BuffRemovedEvent(NextSeq(), side, combatant.Id, buffId, Catalog.GetBuff(buffId).Name));
                 }
                 Emit(new StatusChangedEvent(NextSeq(), side, combatant.Id, combatant.Status));
             }
@@ -1665,7 +1665,7 @@ public sealed class BattleSession
         foreach (var buffId in new[] { "wind_barrier_stun", "wind_barrier_lim", "ice_cross", "round_square", "rift", "love_flower_enemy", "oracle" })
         {
             if (combatant.Buffs.Remove(buffId))
-                Emit(new BuffRemovedEvent(NextSeq(), combatant.Side, combatant.Id, buffId, buffId));
+                Emit(new BuffRemovedEvent(NextSeq(), combatant.Side, combatant.Id, buffId, Catalog.GetBuff(buffId).Name));
         }
         combatant.State.Remove("limited_until_rend");
         Emit(new StatusChangedEvent(NextSeq(), combatant.Side, combatant.Id, combatant.Status));
@@ -1750,7 +1750,8 @@ public sealed class BattleSession
         combatant.CrystalActive = true;
         combatant.CrystalBranch = branch;
         ApplyCrystalEffects(combatant, branch);
-        Emit(new CrystalChosenEvent(NextSeq(), side, branch));
+        // 携带英雄信息，供双方公屏/日志显示「某英雄激活了结晶之力某分支（及效果）」
+        Emit(new CrystalChosenEvent(NextSeq(), side, branch, combatant.Hero.Id, combatant.Hero.Name));
     }
 
     /// <summary>结晶之力分支的永久效果（docs/01-combat-system.md §4.5）。</summary>

@@ -30,6 +30,9 @@ public partial class SettlementWindow : Window
     private Label _summaryTime = null!;
     private Label _status = null!;
 
+    /// <summary>个人账号结算摘要（Elo/Rating/Rank 等，仅本人；导出日志时追加在日志末尾）。</summary>
+    private string _personalSummary = "";
+
     public override void _Ready()
     {
         _title = GetNode<Label>("%Title");
@@ -99,19 +102,42 @@ public partial class SettlementWindow : Window
         _summaryReason.Text = $"胜负原因：{MatchRecordsApi.ReasonText(record.Reason)}";
         _summaryTime.Text = $"时间：{MatchRecordsApi.FormatTime(record.CreatedAt)}";
         _status.Text = $"编号 #{record.Id}";
+
+        // 个人账号结算（仅本人信息），导出日志时追加在末尾
+        string myName = !string.IsNullOrEmpty(Net.Instance.Username)
+            ? Net.Instance.Username
+            : (p1 ? record.P1Name : record.P2Name);
+        var personal = new System.Text.StringBuilder();
+        personal.AppendLine(new string('=', 48));
+        personal.AppendLine($"【我的结算】账号：{myName}（仅本人）");
+        personal.AppendLine($"结果：{_title.Text}");
+        personal.AppendLine($"Rating：{MatchRecordsApi.Fmt(matchRating)} {(matchRating >= ratingAfter ? "↑" : "↓")}（本场 {MatchRecordsApi.Fmt(matchRating)} ｜ 赛季累计 {MatchRecordsApi.Fmt(ratingAfter)}）");
+        personal.AppendLine(_summaryElo.Text);
+        personal.AppendLine(_summaryRank.Text);
+        personal.AppendLine(_summaryRound.Text);
+        personal.AppendLine(_summaryReason.Text);
+        personal.AppendLine(_summaryTime.Text);
+        _personalSummary = personal.ToString().TrimEnd();
     }
 
     /// <summary>结算界面「导出日志」：写出 zytter-{时间}.txt 并在状态栏显示保存路径。</summary>
     private void OnExportLogPressed()
     {
-        string content = string.IsNullOrWhiteSpace(ExportLogText)
-            ? "学园激斗事件簿（Zytter）· 对局日志\n（本次对局没有可导出的详细日志）"
-            : ExportLogText;
+        string content = BuildExportContent();
         if (MatchLogExport.TryExport(content, out string path, out string error))
             _status.Text = string.IsNullOrEmpty(error)
                 ? $"日志已导出：{path}"
                 : $"日志已导出：{path}（{error}）";
         else
             _status.Text = $"导出失败：{error}";
+    }
+
+    /// <summary>导出内容 = 对局日志（含 BP 记录与局内事件）+ 个人账号结算摘要。</summary>
+    private string BuildExportContent()
+    {
+        string baseText = string.IsNullOrWhiteSpace(ExportLogText)
+            ? "学园激斗事件簿（Zytter）· 对局日志\n（本次对局没有可导出的详细日志）"
+            : ExportLogText.TrimEnd();
+        return string.IsNullOrEmpty(_personalSummary) ? baseText : $"{baseText}\n\n{_personalSummary}\n";
     }
 }

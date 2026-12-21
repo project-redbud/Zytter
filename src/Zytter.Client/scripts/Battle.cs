@@ -434,6 +434,7 @@ public partial class Battle : Control
             _suppressLiveApply = true; // 首次加入：服务器重放的历史事件只记日志，状态以快照为准
             var snap = await net.Battle!.InvokeAsync<BattleSnapshotDto>(
                 "JoinBattle", new JoinBattleRequest(net.RoomId, net.Token));
+            AppendDraftLog(snap.Side, snap.DraftLog); // 日志从 BP 阶段开始：按禁选顺序输出禁用/选用
             DrainEvents(); // 先处理快照前到达的重放事件（日志），再应用快照
             ApplySnapshot(snap, rejoin: false);
             AppendLog($"已加入对局（第 {snap.Round} 回合，上限 {snap.RoundLimit}，你是 {snap.Side} 方）");
@@ -459,6 +460,21 @@ public partial class Battle : Control
         _chatQueue.Enqueue($"💬 {m.Sender}：{m.Text}");
         CallDeferred(nameof(DrainChat));
         return Task.CompletedTask;
+    }
+
+    /// <summary>把禁选记录按 BP 顺序写入对局日志（热身开始时即从禁用/选用开始展示）。</summary>
+    private void AppendDraftLog(string mySide, DraftLogEntry[]? entries)
+    {
+        if (entries is null || entries.Length == 0) return;
+        foreach (var entry in entries)
+        {
+            string who = entry.Side == mySide ? "我方" : "对方";
+            bool ban = entry.Kind == "ban";
+            if (entry.HeroId == 0 || !_catalog.Heroes.ContainsKey(entry.HeroId))
+                AppendLog($"{who}放弃{(ban ? "禁用" : "选用")}（弃权）", "gold");
+            else
+                AppendLog($"{who}{(ban ? "禁用" : "选用")}了【{_catalog.GetHero(entry.HeroId).Name}】", "gold");
+        }
     }
 
     /// <summary>应用服务器快照：阶段/剩余秒数、双方当前英雄与血量魔法、托管状态等。</summary>
@@ -983,7 +999,7 @@ public partial class Battle : Control
                 }
                 break;
             case ActionSkippedEvent skipped:
-                AppendLog($"{SideName(skipped.Side)}放弃行动（{skipped.Reason}）");
+                AppendLog($"{SideName(skipped.Side)}放弃行动（{SkipReasonText(skipped.Reason)}）");
                 break;
             case BuffAppliedEvent buff:
             {
@@ -1053,7 +1069,23 @@ public partial class Battle : Control
                 }
                 break;
             case CrystalChosenEvent chosen:
-                AppendLog($"{SideName(chosen.Side)}选择了结晶分支 {chosen.Branch}", "gold");
+            {
+                // 公屏/日志：双方都能看到是哪名英雄激活了结晶之力、选了哪个分支及其效果
+                string heroName = chosen.HeroId != 0 && _catalog.Heroes.ContainsKey(chosen.HeroId)
+                    ? _catalog.GetHero(chosen.HeroId).Name
+                    : chosen.HeroName;
+                string branchEffect = "";
+                if (chosen.HeroId != 0)
+                {
+                    var texts = CrystalBranchTexts(chosen.HeroId);
+                    if (chosen.Branch >= 1 && chosen.Branch <= texts.Length)
+                        branchEffect = "：" + texts[chosen.Branch - 1];
+                }
+                string effectText = string.IsNullOrEmpty(branchEffect) ? $"分支{chosen.Branch}" : branchEffect;
+                string who = string.IsNullOrEmpty(heroName)
+                    ? SideName(chosen.Side)
+                    : $"{SideName(chosen.Side)}【{heroName}】";
+                AppendLog($"{who}激活了结晶之力（{effectText}）", "gold");
                 if (live)
                 {
                     var chosenSide = chosen.Side.ToString();
@@ -1068,6 +1100,7 @@ public partial class Battle : Control
                     }
                 }
                 break;
+            }
             case ActionLockedEvent locked:
                 if (live && locked.Side.ToString() == _mySide)
                 {
@@ -1092,7 +1125,7 @@ public partial class Battle : Control
                 break;
             case BattleEndedEvent ended:
                 string winner = ended.Winner is null ? "平局" : SideName(ended.Winner.Value);
-                AppendLog($"🏁 对局结束！胜者：{winner}（{ended.Reason}）", "gold");
+                AppendLog($"🏁 对局结束！胜者：{winner}（{EndReasonText(ended.Reason)}）", "gold");
                 if (live)
                 {
                     if (ended.Winner is { } w)
@@ -1575,8 +1608,37 @@ public partial class Battle : Control
         VictoryReason.Disconnect => ended.Winner is { } w3 && w3.ToString() == _mySide
             ? "对方掉线"
             : "我方掉线",
-        _ => ended.Reason.ToString(),
+        _ => EndReasonText(ended.Reason),
     };
+
+    /// <summary>胜负原因中文（日志与摘要共用，避免输出英文枚举名）。</summary>
+    private static string EndReasonText(VictoryReason reason) => reason switch
+    {
+        VictoryReason.Annihilation => "全灭",
+        VictoryReason.RoundExhausted => "回合耗尽",
+        VictoryReason.Surrender => "投降",
+        VictoryReason.Disconnect => "掉线",
+        _ => "未知原因",
+    };
+
+    /// <summary>放弃行动原因中文（服务端原因码 → 可读中文，不向日志暴露英文码）。</summary>
+    private static string SkipReasonText(string reason)
+    {
+        const string blockedByRevival = "control_blocked_by_revival:";
+        const string blockedByBanquet = "control_blocked_by_banquet:";
+        if (reason.StartsWith(blockedByRevival, StringComparison.Ordinal))
+            return $"被【复苏】免疫抵挡了【{reason[blockedByRevival.Length..]}】的控制";
+        if (reason.StartsWith(blockedByBanquet, StringComparison.Ordinal))
+            return $"【夜宴之声】抵挡了【{reason[blockedByBanquet.Length..]}】的控制";
+        return reason switch
+        {
+            "control_status" => "处于【完全行动不能】或【行动受限】状态，无法行动",
+            "timeout" => "行动超时，自动放弃",
+            "dead" => "已阵亡",
+            "give_up" => "主动放弃",
+            _ => Zytter.Core.Common.RuleViolationText.Describe(reason),
+        };
+    }
 
     private void ShowResultPanel(BattleEndedEvent ended)
     {

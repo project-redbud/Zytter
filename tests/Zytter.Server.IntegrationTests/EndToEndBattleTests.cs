@@ -13,11 +13,12 @@ public sealed record MatchFoundDto(Guid RoomId, string Side, string OpponentName
 public sealed record MatchConfirmedDto(Guid RoomId);
 public sealed record MatchCancelledDto(Guid RoomId, string Reason);
 public sealed record JoinBattleRequest(Guid RoomId, string Token);
+public sealed record DraftLogEntry(string Kind, string Side, int HeroId);
 public sealed record BattleSnapshotDto(Guid RoomId, string Side, int Round, int RoundLimit, string Phase,
     double PhaseRemainingSeconds, string[] TeamA, string[] TeamB, int[] RosterA, int[] RosterB,
     string MyHeroName, int MyHeroId, int MyHp, int MyMaxHp, int MyMp, int MyMaxMp,
     string EnemyHeroName, int EnemyHeroId, int EnemyHp, int EnemyMaxHp, int EnemyMp, int EnemyMaxMp,
-    long LastSeq, bool MyAutoPlay = false);
+    long LastSeq, bool MyAutoPlay = false, DraftLogEntry[]? DraftLog = null);
 public sealed record ActionDto(string Kind, string? Slot = null, int? ItemId = null, bool ChainQ = false);
 public sealed record DraftSnapshotDto(Guid RoomId, string Side, string Phase, int StepIndex, double StepRemainingSeconds,
     int[] HeroPool, int[] BansA, int[] BansB, int[] PicksA, int[] PicksB);
@@ -158,6 +159,12 @@ public class EndToEndBattleTests
         var snapB = await battleB.InvokeAsync<BattleSnapshotDto>("JoinBattle", new JoinBattleRequest(foundB.RoomId, regB.Token!));
         Assert.Equal(35, snapA.RoundLimit);
         Assert.Equal(3, snapA.RosterA.Length);
+        // 对局快照携带 BP 记录（4 禁 + 6 选，按 BP 顺序）供日志从禁选阶段开始记录
+        Assert.NotNull(snapA.DraftLog);
+        Assert.Equal(10, snapA.DraftLog!.Length);
+        Assert.Equal("ban", snapA.DraftLog![0].Kind);
+        Assert.Equal("A", snapA.DraftLog![0].Side);
+        Assert.Equal("pick", snapA.DraftLog![^1].Kind);
 
         // 登录后活跃对局检测：重新登录可据此自动接回房间
         var activeA = await lobbyA.InvokeAsync<ActiveGameDto?>("GetActiveGame", loginA.Token!);

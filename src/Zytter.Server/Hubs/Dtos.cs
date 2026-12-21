@@ -8,6 +8,9 @@ public sealed record ActionDto(string Kind, string? Slot = null, int? ItemId = n
 /// <summary>加入对局请求。</summary>
 public sealed record JoinBattleRequest(Guid RoomId, string Token);
 
+/// <summary>BP 记录条目（供对局日志从禁选开始记录）：Kind=ban/pick，HeroId=0 表示弃权。</summary>
+public sealed record DraftLogEntry(string Kind, string Side, int HeroId);
+
 /// <summary>匹配入队请求。</summary>
 public sealed record EnqueueMatchRequest(string Token, int[] Roster);
 
@@ -45,7 +48,8 @@ public sealed record BattleSnapshotDto(
     int EnemyMp,
     int EnemyMaxMp,
     long LastSeq,
-    bool MyAutoPlay = false);
+    bool MyAutoPlay = false,
+    DraftLogEntry[]? DraftLog = null);
 
 /// <summary>禁选快照（加入禁选房间时补发当前状态）。</summary>
 public sealed record DraftSnapshotDto(
