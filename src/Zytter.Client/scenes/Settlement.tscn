@@ -6,7 +6,7 @@
 [node name="Settlement" type="Window"]
 title = "Zytter 比赛结算"
 borderless = true
-size = Vector2i(1030, 560)
+size = Vector2i(1030, 640)
 theme = ExtResource("2")
 script = ExtResource("1")
 
@@ -66,7 +66,7 @@ size_flags_vertical = 3
 
 [node name="SummaryBox" type="VBoxContainer" parent="Root/Body/SummaryPanel"]
 layout_mode = 2
-theme_override_constants/separation = 14
+theme_override_constants/separation = 10
 
 [node name="SummaryTitle" type="Label" parent="Root/Body/SummaryPanel/SummaryBox"]
 layout_mode = 2
@@ -97,7 +97,7 @@ layout_mode = 2
 text = "Rank：—"
 horizontal_alignment = 1
 autowrap_mode = 3
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 20
 theme_override_colors/font_color = Color(0.37, 0.62, 0.63, 1)
 
 [node name="Spacer" type="Control" parent="Root/Body/SummaryPanel/SummaryBox"]

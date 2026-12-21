@@ -16,7 +16,7 @@ public static class ItemEffectsInstaller
             ctx.User.Stats.AddHp(6);
             int mp = (int)Math.Round(ctx.User.Stats.MaxMp * 0.3);
             ctx.User.Stats.AddMp(mp);
-            s.Emit(new HealedEvent(s.NextSeq(), ctx.User.Side, ctx.User.Id, 6));
+            s.Emit(new HealedEvent(s.NextSeq(), ctx.User.Side, ctx.User.Id, 6, "中回复药"));
         }));
 
         reg.Register("potion_large", new SimpleItemEffect((s, ctx) =>
@@ -24,7 +24,7 @@ public static class ItemEffectsInstaller
             ctx.User.Stats.AddHp(11);
             int mp = (int)Math.Round(ctx.User.Stats.MaxMp * 0.6);
             ctx.User.Stats.AddMp(mp);
-            s.Emit(new HealedEvent(s.NextSeq(), ctx.User.Side, ctx.User.Id, 11));
+            s.Emit(new HealedEvent(s.NextSeq(), ctx.User.Side, ctx.User.Id, 11, "大回复药"));
         }));
 
         reg.Register("revive", new SimpleItemEffect((s, ctx) =>
@@ -36,7 +36,7 @@ public static class ItemEffectsInstaller
         reg.Register("revive_plus", new SimpleItemEffect((s, ctx) =>
         {
             ctx.User.Stats.AddHp(5);
-            s.Emit(new HealedEvent(s.NextSeq(), ctx.User.Side, ctx.User.Id, 5));
+            s.Emit(new HealedEvent(s.NextSeq(), ctx.User.Side, ctx.User.Id, 5, "高级复苏胶囊"));
             s.ClearControlStatus(ctx.User);
             s.ApplyRevival(ctx.User);
         }));

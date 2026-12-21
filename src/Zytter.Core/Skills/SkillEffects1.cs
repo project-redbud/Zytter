@@ -161,7 +161,7 @@ public sealed class LiuXiaoShiEEffect : ISkillEffect
             int hp = target.Stats.Hp;
             target.Stats.AddHp(-hp);
             caster.DamageDealt += hp;
-            session.Emit(new DamageDealtEvent(session.NextSeq(), target.Side, target.Id, hp, DamageType.True));
+            session.Emit(new DamageDealtEvent(session.NextSeq(), target.Side, target.Id, hp, DamageType.True, "魔王怒", caster.Side));
 
             caster.Stats.AddMp(caster.Stats.MaxMp);
             e.SetState("kill_chance", InitialChance);

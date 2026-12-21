@@ -6,7 +6,8 @@ namespace Zytter.Client;
 
 /// <summary>
 /// 英雄 &amp; 物品图鉴（复刻原版 HeroesList.java）：
-/// 下拉选择英雄 → 立绘 + 属性 + 四技能说明；下拉选择物品 → 图标 + 价格 + 说明。
+/// 上排：英雄区（头像 + 名称 + 英雄数据）｜物品区（图标 + 价格 + 说明）；
+/// 下排：数值展示（属性数值）｜技能区（技能图标，点击/轻触显示技能 tooltip）；
 /// 英雄数据（禁用/选用/胜利次数与比率）来自服务器 /heroes/stats（离线时显示不可用）。
 /// </summary>
 public partial class HeroesList : Window
@@ -19,7 +20,7 @@ public partial class HeroesList : Window
     private Label _heroName = null!;
     private Label _heroStats = null!;
     private Label _heroRecord = null!;
-    private RichTextLabel _heroSkills = null!;
+    private HBoxContainer _skillsRow = null!;
     private TextureRect _itemIcon = null!;
     private Label _itemName = null!;
     private Label _itemMeta = null!;
@@ -39,7 +40,7 @@ public partial class HeroesList : Window
         _heroName = GetNode<Label>("%HeroName");
         _heroStats = GetNode<Label>("%HeroStats");
         _heroRecord = GetNode<Label>("%HeroRecord");
-        _heroSkills = GetNode<RichTextLabel>("%HeroSkills");
+        _skillsRow = GetNode<HBoxContainer>("%SkillsRow");
         _itemIcon = GetNode<TextureRect>("%ItemIcon");
         _itemName = GetNode<Label>("%ItemName");
         _itemMeta = GetNode<Label>("%ItemMeta");
@@ -128,7 +129,7 @@ public partial class HeroesList : Window
             return;
         }
         _heroRecord.Text =
-            $"根据近期 {_heroStatsMatches} 场比赛所整理的英雄统计数据\n" +
+            $"英雄数据（近期 {_heroStatsMatches} 场比赛）\n" +
             $"禁用次数：{s.Ban}（{FormatRate(s.BanRate)}） ｜ 选用次数：{s.Pick}（{FormatRate(s.PickRate)}）\n" +
             $"胜利次数：{s.Win}（{FormatRate(s.WinRate)}）";
     }
@@ -143,10 +144,10 @@ public partial class HeroesList : Window
         {
             _currentHeroId = -1;
             _heroName.Text = "请选择英雄";
-            _heroStats.Text = "";
+            _heroStats.Text = "选择上方英雄查看属性数值。";
             _heroRecord.Text = "";
-            _heroSkills.Text = "";
             _heroPortrait.Texture = null;
+            ClearSkills();
             return;
         }
 
@@ -158,23 +159,72 @@ public partial class HeroesList : Window
         _heroPortrait.Texture = ResourceLoader.Exists(portrait) ? GD.Load<Texture2D>(portrait) : null;
 
         _heroName.Text = $"{hero.Name}（{hero.Ename}）";
-        _heroStats.Text = $"生命 {hero.Hp} ｜ 魔法 {hero.Mp}\n" +
-                          $"攻击 {hero.Atk} ｜ 护甲 {hero.Def} ｜ 魔抗 {hero.Adf}\n" +
-                          $"行动力 {hero.Move} ｜ 每回合回蓝 {hero.Remp}\n" +
-                          (hero.Crystal ? "✨ 可激活结晶之力（上场 5 回合或累计 20 魔法伤害）" : "");
+        _heroStats.Text =
+            $"生命 {hero.Hp}   魔法 {hero.Mp}\n" +
+            $"攻击 {hero.Atk}   护甲 {hero.Def}   魔抗 {hero.Adf}\n" +
+            $"行动力 {hero.Move}   每回合回蓝 {hero.Remp}" +
+            (hero.Crystal ? "\n✨ 可激活结晶之力（上场 5 回合或累计 20 魔法伤害）" : "");
 
-        var skills = new System.Text.StringBuilder();
+        RebuildSkills(heroId, hero);
+    }
+
+    private void ClearSkills()
+    {
+        foreach (var child in _skillsRow.GetChildren())
+            child.QueueFree();
+    }
+
+    /// <summary>技能区：四个技能图标（Q/W/E/R），轻触/点击弹出技能说明 tooltip（桌面悬停也有默认提示）。</summary>
+    private void RebuildSkills(int heroId, HeroDefinition hero)
+    {
+        ClearSkills();
         foreach (var slot in new[] { SkillSlot.Q, SkillSlot.W, SkillSlot.E, SkillSlot.R })
         {
             var skill = _catalog.GetSkill(hero, slot);
             if (skill is null) continue;
-            string icon = Net.SkillIcon(heroId, slot);
-            string iconText = ResourceLoader.Exists(icon) ? "[img]" + icon + "[/img] " : $"[b]{slot}[/b] ";
-            skills.AppendLine(iconText + $"{skill.Name}（{skill.Mp} 蓝）");
-            skills.AppendLine($"[color=#b9bcc9]{UiHelpers.Wrap(skill.Describe, 34)}[/color]");
-            skills.AppendLine();
+
+            string tip = UiHelpers.Wrap($"{skill.Name}（魔法消耗 {skill.Mp}）\n{skill.Describe}", 40);
+            var column = new VBoxContainer { Alignment = BoxContainer.AlignmentMode.Center };
+            column.AddThemeConstantOverride("separation", 6);
+
+            var button = new Button
+            {
+                CustomMinimumSize = new Vector2(96, 88),
+                TooltipText = tip,
+                FocusMode = Control.FocusModeEnum.None,
+                ExpandIcon = true,
+                IconAlignment = HorizontalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Stop,
+            };
+            string iconPath = Net.SkillIcon(heroId, slot);
+            if (ResourceLoader.Exists(iconPath))
+            {
+                button.Icon = GD.Load<Texture2D>(iconPath);
+                button.AddThemeConstantOverride("icon_max_width", 76);
+                button.Text = "";
+            }
+            else
+            {
+                button.Text = $"[{slot}] {skill.Name}";
+            }
+            button.Pressed += () =>
+            {
+                if (IsInstanceValid(this))
+                    TooltipPopup.Show(button, tip, anchorRect: button.GetGlobalRect());
+            };
+            column.AddChild(button);
+
+            var nameLabel = new Label
+            {
+                Text = $"[{slot}] {skill.Name}（{skill.Mp} 蓝）",
+                HorizontalAlignment = HorizontalAlignment.Center,
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+            };
+            nameLabel.AddThemeFontSizeOverride("font_size", 14);
+            nameLabel.AddThemeColorOverride("font_color", new Color(0.42f, 0.3f, 0.4f, 1f));
+            column.AddChild(nameLabel);
+            _skillsRow.AddChild(column);
         }
-        _heroSkills.Text = skills.ToString();
     }
 
     private void ShowItem(int itemId)

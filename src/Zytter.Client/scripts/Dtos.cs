@@ -35,3 +35,6 @@ public sealed record HeroStatDto(
 
 /// <summary>英雄统计响应：Matches=计入统计的总对局数；Heroes 含全部英雄（未出场为 0）。</summary>
 public sealed record HeroStatsDto(int Matches, HeroStatDto[] Heroes);
+
+/// <summary>账号当前进行中的对局/禁选（LobbyHub.GetActiveGame）：Kind = draft / battle / 空串。</summary>
+public sealed record ActiveGameDto(string Kind, Guid RoomId, string Side);

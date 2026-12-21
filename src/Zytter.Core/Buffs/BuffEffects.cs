@@ -120,7 +120,7 @@ public sealed class HeartRealmBuffEffect : IBuffEffect
         if (heal <= 0) return;
         int actual = combatant.Stats.AddHp(heal);
         if (actual > 0)
-            ctx.Session.Emit(new HealedEvent(ctx.Session.NextSeq(), combatant.Side, combatant.Id, actual));
+            ctx.Session.Emit(new HealedEvent(ctx.Session.NextSeq(), combatant.Side, combatant.Id, actual, "心源神域"));
     }
 }
 

@@ -23,7 +23,7 @@ content_margin_bottom = 10.0
 layout_mode = 3
 title = "英雄 & 物品图鉴"
 borderless = true
-size = Vector2i(1000, 640)
+size = Vector2i(1000, 700)
 theme = ExtResource("2")
 script = ExtResource("1")
 
@@ -52,9 +52,9 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -490.0
-offset_top = -310.0
+offset_top = -340.0
 offset_right = 490.0
-offset_bottom = 310.0
+offset_bottom = 340.0
 grow_horizontal = 2
 grow_vertical = 2
 theme_override_constants/separation = 10
@@ -66,131 +66,123 @@ horizontal_alignment = 1
 theme_override_font_sizes/font_size = 30
 theme_override_colors/font_color = Color(0.9, 0.35, 0.5, 1)
 
-[node name="Sections" type="HBoxContainer" parent="Root"]
+[node name="TopRow" type="HBoxContainer" parent="Root"]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 14
 
-[node name="HeroPanel" type="PanelContainer" parent="Root/Sections"]
+[node name="HeroPanel" type="PanelContainer" parent="Root/TopRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_stretch_ratio = 1.15
+size_flags_vertical = 3
 theme_override_styles/panel = SubResource("SectionStyle")
 
-[node name="HeroBox" type="VBoxContainer" parent="Root/Sections/HeroPanel"]
+[node name="HeroBox" type="VBoxContainer" parent="Root/TopRow/HeroPanel"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="HeroTitle" type="Label" parent="Root/Sections/HeroPanel/HeroBox"]
+[node name="HeroTitle" type="Label" parent="Root/TopRow/HeroPanel/HeroBox"]
 layout_mode = 2
-text = "— 英雄 —"
+text = "— 英雄区 —"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.91, 0.27, 0.38, 1)
 
-[node name="HeroSelect" type="OptionButton" parent="Root/Sections/HeroPanel/HeroBox"]
+[node name="HeroSelect" type="OptionButton" parent="Root/TopRow/HeroPanel/HeroBox"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="HeroDetail" type="HBoxContainer" parent="Root/Sections/HeroPanel/HeroBox"]
+[node name="HeroDetail" type="HBoxContainer" parent="Root/TopRow/HeroPanel/HeroBox"]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 12
 
-[node name="HeroPortrait" type="TextureRect" parent="Root/Sections/HeroPanel/HeroBox/HeroDetail"]
+[node name="HeroPortrait" type="TextureRect" parent="Root/TopRow/HeroPanel/HeroBox/HeroDetail"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(150, 200)
+custom_minimum_size = Vector2(168, 220)
 layout_mode = 2
 size_flags_vertical = 0
 expand_mode = 1
 stretch_mode = 5
 
-[node name="HeroInfo" type="VBoxContainer" parent="Root/Sections/HeroPanel/HeroBox/HeroDetail"]
+[node name="HeroInfo" type="VBoxContainer" parent="Root/TopRow/HeroPanel/HeroBox/HeroDetail"]
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_constants/separation = 6
+size_flags_vertical = 3
+theme_override_constants/separation = 8
 
-[node name="HeroName" type="Label" parent="Root/Sections/HeroPanel/HeroBox/HeroDetail/HeroInfo"]
+[node name="HeroName" type="Label" parent="Root/TopRow/HeroPanel/HeroBox/HeroDetail/HeroInfo"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "请选择英雄"
-theme_override_font_sizes/font_size = 22
+theme_override_font_sizes/font_size = 24
 theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
 
-[node name="HeroStats" type="Label" parent="Root/Sections/HeroPanel/HeroBox/HeroDetail/HeroInfo"]
-unique_name_in_owner = true
-layout_mode = 2
-text = ""
-autowrap_mode = 2
-theme_override_font_sizes/font_size = 15
-
-[node name="HeroRecord" type="Label" parent="Root/Sections/HeroPanel/HeroBox/HeroDetail/HeroInfo"]
-unique_name_in_owner = true
-layout_mode = 2
-text = ""
-autowrap_mode = 3
-theme_override_font_sizes/font_size = 13
-theme_override_colors/font_color = Color(0.85, 0.3, 0.47, 1)
-
-[node name="HeroSkills" type="RichTextLabel" parent="Root/Sections/HeroPanel/HeroBox/HeroDetail/HeroInfo"]
+[node name="HeroRecord" type="Label" parent="Root/TopRow/HeroPanel/HeroBox/HeroDetail/HeroInfo"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_vertical = 3
-bbcode_enabled = true
+text = ""
+autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.85, 0.3, 0.47, 1)
 
-[node name="ItemPanel" type="PanelContainer" parent="Root/Sections"]
+[node name="ItemPanel" type="PanelContainer" parent="Root/TopRow"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_styles/panel = SubResource("SectionStyle")
 
-[node name="ItemBox" type="VBoxContainer" parent="Root/Sections/ItemPanel"]
+[node name="ItemBox" type="VBoxContainer" parent="Root/TopRow/ItemPanel"]
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="ItemTitle" type="Label" parent="Root/Sections/ItemPanel/ItemBox"]
+[node name="ItemTitle" type="Label" parent="Root/TopRow/ItemPanel/ItemBox"]
 layout_mode = 2
-text = "— 物品 —"
+text = "— 物品区 —"
 horizontal_alignment = 1
 theme_override_font_sizes/font_size = 18
 theme_override_colors/font_color = Color(0.91, 0.27, 0.38, 1)
 
-[node name="ItemSelect" type="OptionButton" parent="Root/Sections/ItemPanel/ItemBox"]
+[node name="ItemSelect" type="OptionButton" parent="Root/TopRow/ItemPanel/ItemBox"]
 unique_name_in_owner = true
 layout_mode = 2
 
-[node name="ItemDetail" type="HBoxContainer" parent="Root/Sections/ItemPanel/ItemBox"]
+[node name="ItemDetail" type="HBoxContainer" parent="Root/TopRow/ItemPanel/ItemBox"]
 layout_mode = 2
 size_flags_vertical = 3
 theme_override_constants/separation = 12
 
-[node name="ItemIcon" type="TextureRect" parent="Root/Sections/ItemPanel/ItemBox/ItemDetail"]
+[node name="ItemIcon" type="TextureRect" parent="Root/TopRow/ItemPanel/ItemBox/ItemDetail"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(120, 150)
+custom_minimum_size = Vector2(132, 168)
 layout_mode = 2
 size_flags_vertical = 0
 expand_mode = 1
 stretch_mode = 5
 
-[node name="ItemInfo" type="VBoxContainer" parent="Root/Sections/ItemPanel/ItemBox/ItemDetail"]
+[node name="ItemInfo" type="VBoxContainer" parent="Root/TopRow/ItemPanel/ItemBox/ItemDetail"]
 layout_mode = 2
 size_flags_horizontal = 3
+size_flags_vertical = 3
 theme_override_constants/separation = 6
 
-[node name="ItemName" type="Label" parent="Root/Sections/ItemPanel/ItemBox/ItemDetail/ItemInfo"]
+[node name="ItemName" type="Label" parent="Root/TopRow/ItemPanel/ItemBox/ItemDetail/ItemInfo"]
 unique_name_in_owner = true
 layout_mode = 2
 text = "请选择物品"
 theme_override_font_sizes/font_size = 22
 theme_override_colors/font_color = Color(0.32, 0.22, 0.3, 1)
 
-[node name="ItemMeta" type="Label" parent="Root/Sections/ItemPanel/ItemBox/ItemDetail/ItemInfo"]
+[node name="ItemMeta" type="Label" parent="Root/TopRow/ItemPanel/ItemBox/ItemDetail/ItemInfo"]
 unique_name_in_owner = true
 layout_mode = 2
 text = ""
 theme_override_font_sizes/font_size = 15
 theme_override_colors/font_color = Color(0.55, 0.45, 0.55, 1)
 
-[node name="ItemDesc" type="Label" parent="Root/Sections/ItemPanel/ItemBox/ItemDetail/ItemInfo"]
+[node name="ItemDesc" type="Label" parent="Root/TopRow/ItemPanel/ItemBox/ItemDetail/ItemInfo"]
 unique_name_in_owner = true
 layout_mode = 2
 text = ""
@@ -198,6 +190,58 @@ size_flags_vertical = 3
 size_flags_horizontal = 3
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 15
+
+[node name="BottomRow" type="HBoxContainer" parent="Root"]
+custom_minimum_size = Vector2(0, 208)
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="StatsPanel" type="PanelContainer" parent="Root/BottomRow"]
+custom_minimum_size = Vector2(310, 0)
+layout_mode = 2
+theme_override_styles/panel = SubResource("SectionStyle")
+
+[node name="StatsBox" type="VBoxContainer" parent="Root/BottomRow/StatsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="StatsTitle" type="Label" parent="Root/BottomRow/StatsPanel/StatsBox"]
+layout_mode = 2
+text = "— 数值展示 —"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.91, 0.27, 0.38, 1)
+
+[node name="HeroStats" type="Label" parent="Root/BottomRow/StatsPanel/StatsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+text = ""
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 16
+
+[node name="SkillsPanel" type="PanelContainer" parent="Root/BottomRow"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_styles/panel = SubResource("SectionStyle")
+
+[node name="SkillsBox" type="VBoxContainer" parent="Root/BottomRow/SkillsPanel"]
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="SkillsTitle" type="Label" parent="Root/BottomRow/SkillsPanel/SkillsBox"]
+layout_mode = 2
+text = "— 技能区（轻触图标查看说明）—"
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 18
+theme_override_colors/font_color = Color(0.91, 0.27, 0.38, 1)
+
+[node name="SkillsRow" type="HBoxContainer" parent="Root/BottomRow/SkillsPanel/SkillsBox"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+alignment = 1
+theme_override_constants/separation = 28
 
 [node name="Close" type="Button" parent="Root"]
 unique_name_in_owner = true

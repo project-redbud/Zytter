@@ -48,6 +48,14 @@ public partial class Draft : Control
     private bool _orderingPhase;
     private bool _completed;
     private double _stepRemaining;
+
+    // 掉线重连浮层
+    private Control _reconnectOverlay = null!;
+    private Label _reconnectCountdown = null!;
+    private Button _reconnectRetry = null!;
+    private bool _reconnecting;
+    private bool _reconnectInFlight;
+    private double _reconnectRemaining;
     private readonly HashSet<int> _removed = new();
     private readonly List<int> _myBans = new();
     private readonly List<int> _enemyBans = new();
@@ -74,6 +82,15 @@ public partial class Draft : Control
         _previewSkills = GetNode<RichTextLabel>("%PreviewSkills");
         _confirmHero = GetNode<Button>("%ConfirmHero");
         _skipBan = GetNode<Button>("%SkipBan");
+        _reconnectOverlay = GetNode<Control>("%ReconnectOverlay");
+        _reconnectCountdown = GetNode<Label>("%ReconnectCountdown");
+        _reconnectRetry = GetNode<Button>("%ReconnectRetry");
+        _reconnectRetry.Pressed += () =>
+        {
+            if (_reconnectInFlight) return;
+            _reconnectRemaining = 0;
+            _ = AttemptReconnectAsync();
+        };
 
         _confirmOrder.Pressed += () => _ = SubmitOrderAsync();
         _confirmHero.Pressed += OnConfirmHero;
@@ -90,9 +107,23 @@ public partial class Draft : Control
             _stepRemaining -= delta;
             _timer.Text = $"剩余 {Math.Max(0, Math.Ceiling(_stepRemaining)):0} 秒";
         }
+        if (_reconnecting && !_reconnectInFlight)
+        {
+            _reconnectRemaining -= delta;
+            if (_reconnectRemaining <= 0)
+            {
+                _reconnectRemaining = 0;
+                _reconnectCountdown.Text = "正在重试连接……";
+                _ = AttemptReconnectAsync();
+            }
+            else
+            {
+                _reconnectCountdown.Text = $"{Math.Ceiling(_reconnectRemaining):0} 秒后自动重试……";
+            }
+        }
     }
 
-    private async Task JoinDraftAsync()
+    private async Task JoinDraftAsync(bool rejoin = false)
     {
         var net = Net.Instance;
         try
@@ -105,6 +136,10 @@ public partial class Draft : Control
 
             _mySide = snap.Side;
             _removed.Clear();
+            _myBans.Clear();
+            _enemyBans.Clear();
+            _myPicks.Clear();
+            _enemyPicks.Clear();
             foreach (var id in snap.BansA.Concat(snap.BansB).Concat(snap.PicksA).Concat(snap.PicksB))
                 _removed.Add(id);
             _myBans.AddRange(snap.BansA);
@@ -114,9 +149,24 @@ public partial class Draft : Control
             RebuildPool();
             RebuildSlots();
             AppendStatus($"你是 {(_mySide == "A" ? "房主·先手" : "后手")} 方（左边为对方，下方为你）");
+            if (rejoin)
+            {
+                _reconnecting = false;
+                _reconnectInFlight = false;
+                _reconnectOverlay.Visible = false;
+                AppendStatus("已重新连接，恢复禁选。");
+            }
         }
         catch (Exception ex)
         {
+            if (rejoin)
+            {
+                GD.PrintErr($"[draft] 重连失败：{ex.Message}");
+                _reconnectInFlight = false;
+                _reconnectRemaining = 5;
+                _reconnectCountdown.Text = "连接失败，5 秒后自动重试……";
+                return;
+            }
             AppendStatus($"加入禁选失败：{ex.Message}");
             if (Net.IsConnectivityError(ex))
             {
@@ -128,6 +178,41 @@ public partial class Draft : Control
                 await Task.Delay(3000);
                 CallDeferred(nameof(BackToMenu));
             });
+        }
+    }
+
+    /// <summary>连接断开（由 Net 通知）：不返回主界面，停留在禁选界面自动重连。</summary>
+    public void OnHubConnectionLost(string hubName)
+    {
+        if (_completed || _reconnecting) return;
+        _reconnecting = true;
+        _reconnectInFlight = false;
+        _reconnectRemaining = 5;
+        _reconnectOverlay.Visible = true;
+        _reconnectOverlay.MoveToFront();
+        _reconnectCountdown.Text = "5 秒后自动重试……";
+        AppendStatus("与服务器的连接已断开，正在尝试重新连接……");
+    }
+
+    private async Task AttemptReconnectAsync()
+    {
+        if (_reconnectInFlight) return;
+        _reconnectInFlight = true;
+        _reconnectCountdown.Text = "正在重试连接……";
+        try
+        {
+            await Net.Instance.ReconnectGameAsync();
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            // DraftJoin 会重放全部历史事件并由快照校正，重新订阅后直接重新加入
+            await JoinDraftAsync(rejoin: true);
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[draft] 重连失败：{ex.Message}");
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            _reconnectInFlight = false;
+            _reconnectRemaining = 5;
+            _reconnectCountdown.Text = "连接失败，5 秒后自动重试……";
         }
     }
 
@@ -180,15 +265,15 @@ public partial class Draft : Control
 
             case HeroBannedEvent ban:
                 if (ban.HeroId != 0) _removed.Add(ban.HeroId);
-                if (ban.Side == _mySide) _myBans.Add(ban.HeroId);
-                else _enemyBans.Add(ban.HeroId);
+                if (ban.Side == _mySide) { if (!_myBans.Contains(ban.HeroId)) _myBans.Add(ban.HeroId); }
+                else if (!_enemyBans.Contains(ban.HeroId)) _enemyBans.Add(ban.HeroId);
                 AppendStatus($"{SideName(ban.Side)}禁用了 {(ban.HeroId == 0 ? "（弃权）" : _catalog.GetHero(ban.HeroId).Name)}");
                 break;
 
             case HeroPickedEvent pick:
                 if (pick.HeroId != 0) _removed.Add(pick.HeroId);
-                if (pick.Side == _mySide) _myPicks.Add(pick.HeroId);
-                else _enemyPicks.Add(pick.HeroId);
+                if (pick.Side == _mySide) { if (!_myPicks.Contains(pick.HeroId)) _myPicks.Add(pick.HeroId); }
+                else if (!_enemyPicks.Contains(pick.HeroId)) _enemyPicks.Add(pick.HeroId);
                 AppendStatus($"{SideName(pick.Side)}选用了 {(pick.HeroId == 0 ? "（弃权）" : _catalog.GetHero(pick.HeroId).Name)}");
                 break;
 

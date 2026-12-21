@@ -59,3 +59,6 @@ public sealed record DraftSnapshotDto(
     int[] BansB,
     int[] PicksA,
     int[] PicksB);
+
+/// <summary>账号当前进行中的对局/禁选状态（登录后自动接回房间）。Kind: draft / battle / 空串。</summary>
+public sealed record ActiveGameDto(string Kind, Guid RoomId, string Side);

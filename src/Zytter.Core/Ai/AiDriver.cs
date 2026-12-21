@@ -221,7 +221,7 @@ public sealed class AiDriver
         var me = session.Player(aiSide).Current;
         if (me is null || me.IsDead) return;
         if (!me.Hero.Crystal || me.CrystalActive) return;
-        if (me.HeroTime < 7 && me.DamageDealt < 20) return;
+        if (me.HeroTime < 5 && me.MagicDamageDealt < 20) return;
 
         try
         {

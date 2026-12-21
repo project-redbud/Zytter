@@ -74,7 +74,7 @@ public sealed class LuoTianJieEEffect : ISkillEffect
 
         // 自损 7 点生命（无下限保护，可自杀）
         caster.Stats.AddHp(-7);
-        session.Emit(new DamageDealtEvent(session.NextSeq(), caster.Side, caster.Id, 7, DamageType.True));
+        session.Emit(new DamageDealtEvent(session.NextSeq(), caster.Side, caster.Id, 7, DamageType.True, "断骨剑（自损）", caster.Side));
 
         DamageCalculator.BoneBreaker(session, caster, ctx.Target!);
     }
@@ -213,7 +213,7 @@ public sealed class XieYouHanQEffect : ISkillEffect
         {
             // 双数回合：真实伤害
             if (ctx.Target is not null && !ctx.Target.IsDead)
-                DamageCalculator.True(session, ctx.Target, purity);
+                DamageCalculator.True(session, ctx.Target, purity, "洁净之灵");
         }
     }
 }

@@ -117,4 +117,62 @@ public class AutoPlayAndPacingTests
         Assert.Equal(BattlePhase.Shop, session.Phase);
         Assert.NotEqual(AiBrain.RoundExtendId, AiBrain.ChooseShopPurchase(session, BattleSide.A));
     }
+
+    [Fact]
+    public void DisconnectEnablesAutoPlayWithoutFinishingAndReconnectRestoresControl()
+    {
+        var session = BattleTestHelper.CreateSession(seed: 10, rosterA: new[] { 1 }, rosterB: new[] { 4 });
+        BattleTestHelper.EnterActionPhase(session, 1);
+
+        session.Disconnect(BattleSide.A);
+        Assert.False(session.IsFinished);
+        Assert.True(session.IsDisconnected(BattleSide.A));
+        Assert.True(session.IsAutoPlay(BattleSide.A));
+        Assert.Contains(session.Log, e => e is DisconnectedEvent { Side: BattleSide.A });
+        Assert.Contains(session.Log, e => e is AutoPlayChangedEvent { Side: BattleSide.A, Enabled: true });
+        Assert.DoesNotContain(session.Log, e => e is BattleEndedEvent);
+
+        // 重复掉线幂等
+        session.Disconnect(BattleSide.A);
+        Assert.Single(session.Log.OfType<DisconnectedEvent>());
+        Assert.Single(session.Log.OfType<AutoPlayChangedEvent>());
+
+        // 重连：取消掉线自动托管，交还操作权，比赛仍在进行
+        session.Reconnect(BattleSide.A);
+        Assert.False(session.IsDisconnected(BattleSide.A));
+        Assert.False(session.IsAutoPlay(BattleSide.A));
+        Assert.False(session.IsFinished);
+        Assert.Contains(session.Log, e => e is AutoPlayChangedEvent { Side: BattleSide.A, Enabled: false });
+        // 重连后可正常提交行动
+        session.Execute(new SubmitActionCommand(BattleSide.A, new SkipAction()));
+        Assert.True(session.HasPendingAction(BattleSide.A));
+    }
+
+    [Fact]
+    public void ManualAutoPlayIsKeptAfterReconnect()
+    {
+        var session = BattleTestHelper.CreateSession(seed: 11, rosterA: new[] { 1 }, rosterB: new[] { 4 });
+        BattleTestHelper.EnterActionPhase(session, 1);
+
+        session.Execute(new SetAutoPlayCommand(BattleSide.A, true));
+        session.Disconnect(BattleSide.A);
+        // 掉线前玩家已自行开启托管：重连后保持托管
+        session.Reconnect(BattleSide.A);
+        Assert.True(session.IsAutoPlay(BattleSide.A));
+        Assert.False(session.IsDisconnected(BattleSide.A));
+        Assert.Single(session.Log.OfType<AutoPlayChangedEvent>());
+    }
+
+    [Fact]
+    public void DisconnectDuringAiPracticeAlsoContinues()
+    {
+        var session = BattleTestHelper.CreateSession(seed: 12, rosterA: new[] { 1 }, rosterB: new[] { 4 });
+        BattleTestHelper.EnterActionPhase(session, 1);
+        session.Disconnect(BattleSide.A);
+        var driver = new AiDriver();
+        var roomId = Guid.NewGuid();
+        driver.TickBattle(session, BattleSide.A, roomId);
+        Assert.True(session.HasPendingAction(BattleSide.A));
+        Assert.False(session.IsFinished);
+    }
 }

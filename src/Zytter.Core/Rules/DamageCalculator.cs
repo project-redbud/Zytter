@@ -39,7 +39,7 @@ public static class DamageCalculator
 
     // ==================== 普通攻击（balanceatk） ====================
 
-    public static DamageResult BasicAttack(BattleSession session, Combatant attacker, Combatant defender, bool swordDanceHalf = false)
+    public static DamageResult BasicAttack(BattleSession session, Combatant attacker, Combatant defender, bool swordDanceHalf = false, string? source = null)
     {
         // 1. 闪避判定：掷 p∈[0,9]；闪现 60%（p<6）、闪现+ 80%（p<8），无闪避能力时不触发
         int p = session.Rng.Next(10);
@@ -64,7 +64,9 @@ public static class DamageCalculator
 
         session.Emit(new BasicAttackEvent(session.NextSeq(), attacker.Side, Dodged: false, p, dodgeThreshold));
 
-        var result = PhysicalCommon(session, attacker, defender, d, swordDanceHalf, DamageSourceKind.BasicAttack, skipLoveFlowerInWings: true);
+        string sourceLabel = source
+            ?? (session.ActiveSkillName is { Length: > 0 } active ? $"{active}（普攻）" : "普攻");
+        var result = PhysicalCommon(session, attacker, defender, d, swordDanceHalf, DamageSourceKind.BasicAttack, skipLoveFlowerInWings: true, sourceLabel);
 
         // 光炽剑（苏璟静E）：下一次普攻命中（造成伤害）→ 回血 + 附加魔法伤害
         if (!result.Dodged && result.FinalDamage > 0 && attacker.Buffs.Has("light_sword"))
@@ -73,11 +75,11 @@ public static class DamageCalculator
             int heal = crystal1 ? 5 : 3;
             int actualHeal = attacker.Stats.AddHp(heal);
             if (actualHeal > 0)
-                session.Emit(new HealedEvent(session.NextSeq(), attacker.Side, attacker.Id, actualHeal));
+                session.Emit(new HealedEvent(session.NextSeq(), attacker.Side, attacker.Id, actualHeal, "光炽剑"));
 
             int magicBase = crystal1 ? 9 : 6;
             int magicD = ComputeMagicDamage(session, attacker, defender, magicBase);
-            Magic(session, attacker, defender, magicD, isEquipmentPassive: false);
+            Magic(session, attacker, defender, magicD, isEquipmentPassive: false, source: "光炽剑");
 
             if (session.RemoveBuff(attacker, "light_sword"))
             {
@@ -90,10 +92,11 @@ public static class DamageCalculator
 
     // ==================== 物理技能（balancephyical） ====================
 
-    public static DamageResult PhysicalSkill(BattleSession session, Combatant attacker, Combatant defender, int rawDamage, DamageSourceKind sourceKind = DamageSourceKind.Skill)
+    public static DamageResult PhysicalSkill(BattleSession session, Combatant attacker, Combatant defender, int rawDamage, DamageSourceKind sourceKind = DamageSourceKind.Skill, string? source = null)
     {
         int d = Math.Max(0, rawDamage);
-        return PhysicalCommon(session, attacker, defender, d, swordDanceHalf: false, sourceKind, skipLoveFlowerInWings: false);
+        string sourceLabel = source ?? session.ActiveSkillName ?? "技能";
+        return PhysicalCommon(session, attacker, defender, d, swordDanceHalf: false, sourceKind, skipLoveFlowerInWings: false, sourceLabel);
     }
 
     /// <summary>
@@ -103,7 +106,7 @@ public static class DamageCalculator
     /// </summary>
     private static DamageResult PhysicalCommon(
         BattleSession session, Combatant attacker, Combatant defender, int d,
-        bool swordDanceHalf, DamageSourceKind sourceKind, bool skipLoveFlowerInWings)
+        bool swordDanceHalf, DamageSourceKind sourceKind, bool skipLoveFlowerInWings, string sourceLabel)
     {
         var wings = defender.Buffs.Get("ice_wings");
 
@@ -136,7 +139,7 @@ public static class DamageCalculator
                 if (heal > 0)
                 {
                     defender.Stats.AddHp(heal);
-                    session.Emit(new HealedEvent(session.NextSeq(), defender.Side, defender.Id, heal));
+                    session.Emit(new HealedEvent(session.NextSeq(), defender.Side, defender.Id, heal, "冰之羽翼"));
                 }
             }
 
@@ -160,7 +163,7 @@ public static class DamageCalculator
         if (swordDanceHalf)
             d = (int)Math.Round(d * 0.5);
 
-        int final = ApplyDefenderCommon(session, attacker, defender, d, DamageType.Physical, sourceKind);
+        int final = ApplyDefenderCommon(session, attacker, defender, d, DamageType.Physical, sourceKind, sourceLabel);
         AfterPhysicalDamage(session, attacker, defender, dealt: final, procPojun: true);
 
         return new DamageResult { RawDamage = d, FinalDamage = final };
@@ -190,9 +193,10 @@ public static class DamageCalculator
     /// 此处 finalDamage 即为削减后的值（使用 <see cref="ComputeMagicDamage"/> 计算）。
     /// isEquipmentPassive=true 对应原版 balancezy（禁卫军不抵挡、不触发冰雪十字成长/二阶红月/紫月）。
     /// </summary>
-    public static DamageResult Magic(BattleSession session, Combatant attacker, Combatant defender, int finalDamage, bool isEquipmentPassive = false)
+    public static DamageResult Magic(BattleSession session, Combatant attacker, Combatant defender, int finalDamage, bool isEquipmentPassive = false, string? source = null)
     {
         int d = Math.Max(0, finalDamage);
+        string sourceLabel = source ?? (isEquipmentPassive ? "装备被动" : session.ActiveSkillName ?? "技能");
 
         // 洁静点累计（谢悠涵被动，受任何伤害 +d，上限 8，Q 耗蓝同步）
         AccumulatePurity(session, defender, d);
@@ -221,7 +225,7 @@ public static class DamageCalculator
             d += (int)Math.Round(d * bonus);
         }
 
-        int final = DeductHp(session, attacker, defender, d, DamageType.Magical);
+        int final = DeductHp(session, attacker, defender, d, DamageType.Magical, sourceLabel);
 
         // 冰雪十字成长：张可汐单次魔法伤害 >7 计数，每满 2 次 Q 耗蓝 +1（上限 4 次，即耗蓝最高 9）
         if (!isEquipmentPassive && d > 7 && attacker.Hero.Id == 8)
@@ -246,7 +250,7 @@ public static class DamageCalculator
                 q.SetState("praise_active", 0);
                 int mpBurn = (int)Math.Round(defender.Stats.MaxMp * 0.42);
                 defender.Stats.AddMp(-mpBurn);
-                session.Emit(new MpChangedEvent(session.NextSeq(), defender.Side, defender.Id, -mpBurn));
+                session.Emit(new MpChangedEvent(session.NextSeq(), defender.Side, defender.Id, -mpBurn, "礼赞"));
             }
         }
 
@@ -256,7 +260,7 @@ public static class DamageCalculator
             int heal = (int)Math.Round(d * 0.3);
             int actual = attacker.Stats.AddHp(heal);
             if (actual > 0)
-                session.Emit(new HealedEvent(session.NextSeq(), attacker.Side, attacker.Id, actual));
+                session.Emit(new HealedEvent(session.NextSeq(), attacker.Side, attacker.Id, actual, "学生会的会徽"));
         }
 
         // 二阶红月/紫月仅由技能魔法伤害触发（装备被动伤害不递归触发）
@@ -282,9 +286,9 @@ public static class DamageCalculator
     // ==================== 真实伤害（balancereal） ====================
 
     /// <summary>真实伤害：无视一切减伤免疫，直接扣血（洁净之灵双数回合）。</summary>
-    public static DamageResult True(BattleSession session, Combatant defender, int damage)
+    public static DamageResult True(BattleSession session, Combatant defender, int damage, string? source = null)
     {
-        int final = DeductHp(session, null, defender, damage, DamageType.True);
+        int final = DeductHp(session, null, defender, damage, DamageType.True, source ?? "真实伤害");
         return new DamageResult { RawDamage = damage, FinalDamage = final };
     }
 
@@ -299,7 +303,7 @@ public static class DamageCalculator
         double reduced = Math.Round(defense * (1 - armorPen));
         int d = Math.Max(0, (int)Math.Round(3 * (attack - reduced) - reduced));
 
-        var result = PhysicalSkill(session, attacker, defender, d, DamageSourceKind.Skill);
+        var result = PhysicalSkill(session, attacker, defender, d, DamageSourceKind.Skill, "断骨剑");
 
         // 敌方生命保底 2（恢复部分以治疗事件同步客户端）
         int hp = defender.Stats.Hp;
@@ -307,7 +311,7 @@ public static class DamageCalculator
         {
             int restore = 2 - hp;
             defender.Stats.AddHp(restore);
-            session.Emit(new HealedEvent(session.NextSeq(), defender.Side, defender.Id, restore));
+            session.Emit(new HealedEvent(session.NextSeq(), defender.Side, defender.Id, restore, "断骨剑保底"));
         }
         return result;
     }
@@ -315,7 +319,7 @@ public static class DamageCalculator
     // ==================== 公共子链 ====================
 
     /// <summary>物理伤害公共防御链：洁净点累计 → 禁卫军 → 时光沙漏 → 扣血。</summary>
-    private static int ApplyDefenderCommon(BattleSession session, Combatant attacker, Combatant defender, int d, DamageType type, DamageSourceKind sourceKind)
+    private static int ApplyDefenderCommon(BattleSession session, Combatant attacker, Combatant defender, int d, DamageType type, DamageSourceKind sourceKind, string sourceLabel)
     {
         AccumulatePurity(session, defender, d);
         d = BlockByGuard(session, defender, d);
@@ -327,7 +331,7 @@ public static class DamageCalculator
             d = 0;
         }
 
-        return DeductHp(session, attacker, defender, d, type);
+        return DeductHp(session, attacker, defender, d, type, sourceLabel);
     }
 
     /// <summary>洁静点累计（谢悠涵被动：受伤害 +d，上限 8；Q 耗蓝 = 洁净点）。</summary>
@@ -361,7 +365,7 @@ public static class DamageCalculator
     }
 
     /// <summary>扣血（含统计与事件）。attacker 为 null 表示无来源（如真实伤害自伤类）。</summary>
-    private static int DeductHp(BattleSession session, Combatant? attacker, Combatant defender, int d, DamageType type)
+    private static int DeductHp(BattleSession session, Combatant? attacker, Combatant defender, int d, DamageType type, string? source = null)
     {
         if (d <= 0) return 0;
         int before = defender.Stats.Hp;
@@ -371,6 +375,8 @@ public static class DamageCalculator
         if (attacker is not null)
         {
             attacker.DamageDealt += dealt;
+            if (type == DamageType.Magical)
+                attacker.MagicDamageDealt += dealt; // 仅魔法伤害计入结晶之力激活累计
             defender.DamageDealt += 0; // 防御方不累计造成伤害
             if (attacker.Side != defender.Side)
                 session.Player(attacker.Side).TotalDamageDealt += dealt;
@@ -379,7 +385,7 @@ public static class DamageCalculator
         }
         session.Player(defender.Side).TotalDamageTaken += dealt;
 
-        session.Emit(new DamageDealtEvent(session.NextSeq(), defender.Side, defender.Id, dealt, type));
+        session.Emit(new DamageDealtEvent(session.NextSeq(), defender.Side, defender.Id, dealt, type, source ?? "", attacker?.Side));
         return dealt;
     }
 }

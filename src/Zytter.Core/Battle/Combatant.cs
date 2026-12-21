@@ -37,8 +37,11 @@ public sealed class Combatant
     /// <summary>该英雄上场后经历的回合数（原版 herotime：断骨剑/时光沙漏/汐之抉择限制、结晶之力激活）。</summary>
     public int HeroTime { get; set; }
 
-    /// <summary>该英雄上场后累计造成的伤害（结晶之力激活条件 damage>=20）。</summary>
+    /// <summary>该英雄上场后累计造成的伤害（统计用）。</summary>
     public double DamageDealt { get; set; }
+
+    /// <summary>该英雄上场后累计造成的魔法伤害（结晶之力激活条件之一：≥20 点魔法伤害）。</summary>
+    public double MagicDamageDealt { get; set; }
 
     /// <summary>结晶之力是否已激活。</summary>
     public bool CrystalActive { get; set; }

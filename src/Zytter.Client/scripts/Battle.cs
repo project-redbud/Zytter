@@ -1,6 +1,7 @@
 using Godot;
 using Microsoft.AspNetCore.SignalR.Client;
 using Zytter.Core.Battle;
+using Zytter.Core.Buffs;
 using Zytter.Core.Data;
 using Zytter.Core.Heroes;
 
@@ -108,6 +109,23 @@ public partial class Battle : Control
 
     /// <summary>加入对局时的快照序号：重放的历史事件（Seq ≤ 该值）只记日志、不重复应用状态。</summary>
     private long _snapshotSeq;
+
+    /// <summary>已应用到本地状态的最大事件序号（重连时用于跳过已处理的旧事件、应用断线期间错过的事件）。</summary>
+    private long _lastAppliedSeq;
+
+    /// <summary>已写入日志的最大事件序号（重连时跳过服务器重放的历史日志，避免重复）。</summary>
+    private long _logFloorSeq;
+
+    /// <summary>首次加入对局的重放阶段：只记日志不应用状态（快照会给出当前状态）。</summary>
+    private bool _suppressLiveApply;
+
+    // 掉线重连浮层（掉线后不返回主界面，横幅提示 + 5 秒倒计时自动重试 + 立即重试按钮）
+    private Control _reconnectOverlay = null!;
+    private Label _reconnectCountdown = null!;
+    private Button _reconnectRetry = null!;
+    private bool _reconnecting;
+    private bool _reconnectInFlight;
+    private double _reconnectRemaining;
 
     // 双方后备英雄追踪（战绩栏 + 原版 BGM 切换）
     private readonly Dictionary<string, int> _rosterSizes = new();
@@ -226,6 +244,15 @@ public partial class Battle : Control
         _resultExport.Pressed += OnExportLogPressed;
         _luckBanner = GetNode<Label>("%LuckBanner");
         _confirmPanel = GetNode<PanelContainer>("%ConfirmPanel");
+        _reconnectOverlay = GetNode<Control>("%ReconnectOverlay");
+        _reconnectCountdown = GetNode<Label>("%ReconnectCountdown");
+        _reconnectRetry = GetNode<Button>("%ReconnectRetry");
+        _reconnectRetry.Pressed += () =>
+        {
+            if (_reconnectInFlight) return;
+            _reconnectRemaining = 0;
+            _ = AttemptReconnectAsync();
+        };
         GetNode<Button>("%ResultBack").Pressed += OnBackPressed;
 
         // 二次确认（放弃/投降）
@@ -293,6 +320,22 @@ public partial class Battle : Control
 
     public override void _Process(double delta)
     {
+        // 掉线重连倒计时（每 5 秒滚动一次自动重试，也可点击【立即重试】）
+        if (_reconnecting && !_reconnectInFlight)
+        {
+            _reconnectRemaining -= delta;
+            if (_reconnectRemaining <= 0)
+            {
+                _reconnectRemaining = 0;
+                _reconnectCountdown.Text = "正在重试连接……";
+                _ = AttemptReconnectAsync();
+            }
+            else
+            {
+                _reconnectCountdown.Text = $"{Math.Ceiling(_reconnectRemaining):0} 秒后自动重试……";
+            }
+        }
+
         // 属性面板数值滚动（装备/成长造成的数值变化平滑过渡）
         UpdateRollingDisplay(delta);
 
@@ -385,43 +428,14 @@ public partial class Battle : Control
 
             await net.EnsureChatAsync();
             // 聊天消息也走主线程队列（直接写 UI 会因线程问题延迟到下一次推送才显示）
-            net.Chat!.On<ChatMessageDto>("ChatMessage", m =>
-            {
-                _chatQueue.Enqueue($"💬 {m.Sender}：{m.Text}");
-                CallDeferred(nameof(DrainChat));
-                return Task.CompletedTask;
-            });
+            net.Chat!.On<ChatMessageDto>("ChatMessage", OnChatMessage);
             await net.Chat!.InvokeAsync("JoinChat", net.RoomId, net.Token);
 
+            _suppressLiveApply = true; // 首次加入：服务器重放的历史事件只记日志，状态以快照为准
             var snap = await net.Battle!.InvokeAsync<BattleSnapshotDto>(
                 "JoinBattle", new JoinBattleRequest(net.RoomId, net.Token));
-
-            _mySide = snap.Side;
-            _snapshotSeq = snap.LastSeq;
-            _autoPlay = snap.MyAutoPlay;
-            // 从权威快照恢复当前阶段与剩余秒数（含热身 20 秒倒计时，否则要等首个 PhaseChanged 才有秒数）
-            if (Enum.TryParse<BattlePhase>(snap.Phase, true, out var snapPhase))
-            {
-                _currentPhase = snapPhase;
-                _phaseRemaining = snap.PhaseRemainingSeconds;
-                _inActionPhase = snapPhase == BattlePhase.Action;
-                _inShopPhase = snapPhase == BattlePhase.Shop;
-                _phaseLabel.Text = $"{PhaseName(snapPhase)}（{Math.Max(0, Math.Ceiling(_phaseRemaining)):0} 秒）";
-            }
-            var enemySide = snap.Side == "A" ? "B" : "A";
-            _rosterSizes[snap.Side] = snap.Side == "A" ? snap.RosterA.Length : snap.RosterB.Length;
-            _rosterSizes[enemySide] = enemySide == "A" ? snap.RosterA.Length : snap.RosterB.Length;
-            _rosterNames[snap.Side] = snap.Side == "A" ? snap.TeamA : snap.TeamB;
-            _rosterNames[enemySide] = enemySide == "A" ? snap.TeamA : snap.TeamB;
-            _deaths["A"] = 0;
-            _deaths["B"] = 0;
-            SetUnit(snap.Side, snap.MyHeroId, snap.MyHeroName, snap.MyHp, snap.MyMaxHp, snap.MyMp, snap.MyMaxMp);
-            SetUnit(enemySide, snap.EnemyHeroId, snap.EnemyHeroName, snap.EnemyHp, snap.EnemyMaxHp, snap.EnemyMp, snap.EnemyMaxMp);
-
-            ReconfigureSkillButtons();
-            UpdateAllLabels();
-            UpdateScoreBoard();
-            ApplyAutoPlayUi();
+            DrainEvents(); // 先处理快照前到达的重放事件（日志），再应用快照
+            ApplySnapshot(snap, rejoin: false);
             AppendLog($"已加入对局（第 {snap.Round} 回合，上限 {snap.RoundLimit}，你是 {snap.Side} 方）");
         }
         catch (Exception ex)
@@ -437,6 +451,117 @@ public partial class Battle : Control
             GetNode<Label>("%ResultReason").Text = $"（{ex.Message}）";
             GetNode<Label>("%ResultStats").Text = "请检查服务器是否运行，然后返回主菜单重试。";
             _resultPanel.Visible = true;
+        }
+    }
+
+    private Task OnChatMessage(ChatMessageDto m)
+    {
+        _chatQueue.Enqueue($"💬 {m.Sender}：{m.Text}");
+        CallDeferred(nameof(DrainChat));
+        return Task.CompletedTask;
+    }
+
+    /// <summary>应用服务器快照：阶段/剩余秒数、双方当前英雄与血量魔法、托管状态等。</summary>
+    private void ApplySnapshot(BattleSnapshotDto snap, bool rejoin)
+    {
+        _mySide = snap.Side;
+        _snapshotSeq = Math.Max(_snapshotSeq, snap.LastSeq);
+        _lastAppliedSeq = Math.Max(_lastAppliedSeq, snap.LastSeq);
+        _logFloorSeq = Math.Max(_logFloorSeq, snap.LastSeq);
+        _suppressLiveApply = false;
+        _autoPlay = snap.MyAutoPlay;
+
+        // 从权威快照恢复当前阶段与剩余秒数（含热身 20 秒倒计时，否则要等首个 PhaseChanged 才有秒数）
+        if (Enum.TryParse<BattlePhase>(snap.Phase, true, out var snapPhase))
+        {
+            _currentPhase = snapPhase;
+            _phaseRemaining = snap.PhaseRemainingSeconds;
+            _inActionPhase = snapPhase == BattlePhase.Action;
+            _inShopPhase = snapPhase == BattlePhase.Shop;
+            _phaseLabel.Text = $"{PhaseName(snapPhase)}（{Math.Max(0, Math.Ceiling(_phaseRemaining)):0} 秒）";
+            if (!_inShopPhase) _shopPanel.Visible = false;
+        }
+        var enemySide = snap.Side == "A" ? "B" : "A";
+        _rosterSizes[snap.Side] = snap.Side == "A" ? snap.RosterA.Length : snap.RosterB.Length;
+        _rosterSizes[enemySide] = enemySide == "A" ? snap.RosterA.Length : snap.RosterB.Length;
+        _rosterNames[snap.Side] = snap.Side == "A" ? snap.TeamA : snap.TeamB;
+        _rosterNames[enemySide] = enemySide == "A" ? snap.TeamA : snap.TeamB;
+        if (!rejoin)
+        {
+            _deaths["A"] = 0;
+            _deaths["B"] = 0;
+        }
+        // 重连时 Buff/结晶/装备/金币等状态已由错过的事件重建，不能再清空 Buff
+        SetUnit(snap.Side, snap.MyHeroId, snap.MyHeroName, snap.MyHp, snap.MyMaxHp, snap.MyMp, snap.MyMaxMp, resetBuffs: !rejoin);
+        SetUnit(enemySide, snap.EnemyHeroId, snap.EnemyHeroName, snap.EnemyHp, snap.EnemyMaxHp, snap.EnemyMp, snap.EnemyMaxMp, resetBuffs: !rejoin);
+
+        ReconfigureSkillButtons();
+        UpdateAllLabels();
+        UpdateScoreBoard();
+        ApplyAutoPlayUi();
+    }
+
+    /// <summary>与服务器的连接断开（由 Net 通知）：不返回主界面，留在当前战斗屏并开始自动重连。</summary>
+    public void OnHubConnectionLost(string hubName)
+    {
+        if (_currentPhase == BattlePhase.Ended) return;
+        if (_reconnecting) return;
+        _reconnecting = true;
+        _reconnectInFlight = false;
+        _reconnectRemaining = 5;
+        _reconnectOverlay.Visible = true;
+        _reconnectOverlay.MoveToFront();
+        _reconnectCountdown.Text = "5 秒后自动重试……";
+        AppendLog("与服务器的连接已断开，正在重试连接（期间由 AI 托管）……", "gold");
+    }
+
+    /// <summary>尝试重连：重建三条连接 → 重新注册事件 → JoinBattle（服务器补发历史事件与快照）。</summary>
+    private async Task AttemptReconnectAsync()
+    {
+        if (_reconnectInFlight) return;
+        _reconnectInFlight = true;
+        _reconnectCountdown.Text = "正在重试连接……";
+        try
+        {
+            var net = Net.Instance;
+            await net.ReconnectGameAsync();
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+            net.Battle!.On<BattleEvent[]>("Events", OnEvents);
+            net.Chat!.On<ChatMessageDto>("ChatMessage", OnChatMessage);
+            try { await net.Chat!.InvokeAsync("JoinChat", net.RoomId, net.Token).WaitAsync(TimeSpan.FromSeconds(5)); }
+            catch { /* 聊天连接失败不影响对局重连 */ }
+
+            var snap = await net.Battle!.InvokeAsync<BattleSnapshotDto>(
+                    "JoinBattle", new JoinBattleRequest(net.RoomId, net.Token))
+                .WaitAsync(TimeSpan.FromSeconds(10));
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+
+            DrainEvents(); // 处理服务器重放的遗漏事件（只应用未处理过的事件）
+            ApplySnapshot(snap, rejoin: true);
+            _reconnecting = false;
+            _reconnectInFlight = false;
+            _reconnectOverlay.Visible = false;
+            AppendLog($"已重新连接对局（第 {snap.Round} 回合）", "green");
+        }
+        catch (Microsoft.AspNetCore.SignalR.HubException ex)
+        {
+            // 业务拒绝（如对局已结束并被清理）：停止重连，返回主菜单
+            GD.PrintErr($"[battle] 重连被拒绝：{ex.Message}");
+            _reconnecting = false;
+            _reconnectInFlight = false;
+            _reconnectOverlay.Visible = false;
+            AppendLog($"无法重新连接：{ex.Message}，返回主菜单。", "red");
+            if (IsInsideTree())
+                GetTree().ChangeSceneToFile("res://scenes/MainMenu.tscn");
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[battle] 重连失败：{ex.Message}");
+            if (!IsInstanceValid(this) || !IsInsideTree()) return;
+            _reconnectInFlight = false;
+            _reconnectRemaining = 5;
+            _reconnectCountdown.Text = "连接失败，5 秒后自动重试……";
         }
     }
 
@@ -538,15 +663,20 @@ public partial class Battle : Control
         _switchedSideThisDrain = null;
         while (_pendingEvents.TryDequeue(out var e))
         {
+            if (e.Seq <= _logFloorSeq) continue; // 重连时服务器重放的已处理事件：不重复记日志/应用状态
             try
             {
-                // 重放的历史事件：只写日志，不重复应用状态（快照已包含当前状态）
-                HandleEvent(e, live: e.Seq > _snapshotSeq);
+                // 重放的历史事件（首次加入或重连时已应用过的）只写日志，不重复应用状态
+                bool live = !_suppressLiveApply && e.Seq > _lastAppliedSeq;
+                HandleEvent(e, live);
+                _logFloorSeq = e.Seq;
+                if (live) _lastAppliedSeq = e.Seq;
             }
             catch (Exception ex)
             {
                 // 防毒化：单个事件异常不得阻塞后续事件处理（否则会造成客户端与服务器状态漂移）
                 GD.PrintErr($"[battle] 事件 {e.GetType().Name} 处理失败（已跳过）：{ex}");
+                _logFloorSeq = e.Seq;
             }
         }
 
@@ -623,7 +753,7 @@ public partial class Battle : Control
                 AppendLog($"阶段：{PhaseName(phase.Phase)}");
                 break;
             case SkillCastEvent cast:
-                AppendLog($"{SideName(cast.Side)}释放了【{cast.SkillName}】", "sky");
+                AppendLog($"{SideName(cast.Side)}释放了【{cast.SkillName}】（消耗魔法 {cast.MpCost}）", "sky");
                 if (live)
                 {
                     ApplyMpDelta(cast.Side.ToString(), -cast.MpCost);
@@ -652,7 +782,18 @@ public partial class Battle : Control
                 }
                 break;
             case DamageDealtEvent damage:
-                AppendLog($"{SideName(damage.TargetSide)}受到 {damage.Amount} 点伤害", "red");
+            {
+                string typeName = damage.Type switch
+                {
+                    DamageType.Physical => "物理",
+                    DamageType.Magical => "魔法",
+                    DamageType.True => "真实",
+                    _ => damage.Type.ToString(),
+                };
+                string from = string.IsNullOrEmpty(damage.Source)
+                    ? ""
+                    : $"（来源：{(damage.SourceSide is { } srcSide ? SideName(srcSide) + "·" : "")}{damage.Source}）";
+                AppendLog($"{SideName(damage.TargetSide)}受到 {damage.Amount} 点{typeName}伤害{from}", "red");
                 if (live)
                 {
                     ApplyHpDelta(damage.TargetSide.ToString(), -damage.Amount);
@@ -660,14 +801,18 @@ public partial class Battle : Control
                     _fx.PlayDamage(damage.TargetSide.ToString() == _mySide, damage.Amount, damage.Type);
                 }
                 break;
+            }
             case HealedEvent heal:
-                AppendLog($"{SideName(heal.Side)}回复 {heal.Amount} 点生命", "green");
+            {
+                string from = string.IsNullOrEmpty(heal.Source) ? "" : $"（来源：{heal.Source}）";
+                AppendLog($"{SideName(heal.Side)}回复 {heal.Amount} 点生命{from}", "green");
                 if (live)
                 {
                     ApplyHpDelta(heal.Side.ToString(), heal.Amount);
                     _fx.PlayHeal(heal.Side.ToString() == _mySide, heal.Amount);
                 }
                 break;
+            }
             case MpChangedEvent mp:
                 if (live)
                 {
@@ -675,6 +820,8 @@ public partial class Battle : Control
                     if (mp.Delta > 0)
                         _fx.PlayMana(mp.Side.ToString() == _mySide, mp.Delta);
                 }
+                if (!string.IsNullOrEmpty(mp.Source))
+                    AppendLog($"{SideName(mp.Side)}魔法 {(mp.Delta >= 0 ? "+" : "")}{mp.Delta}（来源：{mp.Source}）", "sky");
                 break;
             case GoldChangedEvent gold:
                 if (live)
@@ -691,9 +838,10 @@ public partial class Battle : Control
                 if (live && obtained.Side.ToString() == _mySide)
                 {
                     _box[obtained.ItemId] = _box.GetValueOrDefault(obtained.ItemId) + 1;
-                    AppendLog($"获得【{obtained.ItemName}】", "sky");
                     if (_itemBoxPanel.Visible) RebuildItemBoxPanel();
                 }
+                if (obtained.Source == "purchase")
+                    AppendLog($"{SideName(obtained.Side)}购买了【{obtained.ItemName}】", "sky");
                 break;
             case ItemLostEvent lost:
                 if (live && lost.Side.ToString() == _mySide)
@@ -712,6 +860,10 @@ public partial class Battle : Control
                 }
                 break;
             case EquipmentChangedEvent equip:
+                if (equip.ItemId is { } equippedLogId)
+                    AppendLog($"{SideName(equip.Side)} {equip.Slot} 槽装备了【{_catalog.GetItem(equippedLogId).Name}】", "sky");
+                else
+                    AppendLog($"{SideName(equip.Side)} 卸下了 {equip.Slot} 槽装备", "sky");
                 if (live)
                 {
                     _equipmentBySide[equip.Side.ToString()][equip.Slot] = equip.ItemId;
@@ -749,9 +901,9 @@ public partial class Battle : Control
                 AppendLog($"{SideName(roll.Side)}的【{roll.SkillName}】{rollText}→ {(roll.Success ? "成功" : "失败")}", roll.Success ? "green" : "red");
                 break;
             case SkillInfoEvent info:
+                _skillInfo[info.Side.ToString()][info.Key] = info.Value;
                 if (live)
                 {
-                    _skillInfo[info.Side.ToString()][info.Key] = info.Value;
                     switch (info.Key)
                     {
                         case "purity":
@@ -778,10 +930,16 @@ public partial class Battle : Control
                                 AppendLog($"{SideName(info.Side)}遵守了神谕。", "green");
                             break;
                         case "guards":
-                            // 公主号令禁卫军数量变化 → 刷新 Buff 图标 tooltip
+                            // 公主号令禁卫军数量变化 → 日志显示剩余数量 + 刷新 Buff 图标 tooltip
+                            AppendLog($"公主号令：{SideName(info.Side)}剩余禁卫军 {info.Value} 名", "sky");
                             _buffVersion++;
                             break;
                     }
+                }
+                else if (info.Key is "purity" or "kill_chance" or "guards")
+                {
+                    UpdateSkillTooltips();
+                    _buffVersion++;
                 }
                 break;
             case HeroDiedEvent died:
@@ -926,6 +1084,9 @@ public partial class Battle : Control
                     ApplyAutoPlayUi();
                 }
                 break;
+            case DisconnectedEvent disconnected:
+                AppendLog($"{SideName(disconnected.Side)}掉线，进入托管状态，等待重新连接……", "gold");
+                break;
             case PauseStateChangedEvent pause:
                 AppendLog(pause.Paused ? $"⏸ {SideName(pause.Side)}发起了暂停" : "▶ 暂停解除");
                 break;
@@ -988,13 +1149,25 @@ public partial class Battle : Control
         var me = _units[_mySide];
         var skill = _catalog.GetSkill(_catalog.GetHero(heroId), slot);
         if (skill is null) return;
-        int mpCost = me.CrystalActive ? CrystalSkillText.MpCost(heroId, me.CrystalBranch, slot, skill) : skill.Mp;
+        bool isXyhQ = heroId == 7 && slot == SkillSlot.Q;
+        int purity = _skillInfo[_mySide].GetValueOrDefault("purity");
+        // 谢悠涵 Q【洁净之灵】：耗蓝 = 当前洁净点（动态值，不能用图鉴静态 Mp=0）
+        int mpCost = isXyhQ
+            ? purity
+            : me.CrystalActive ? CrystalSkillText.MpCost(heroId, me.CrystalBranch, slot, skill) : skill.Mp;
         int magicBonus = CrystalSkillText.MagicBonus(me.CrystalBranch, me.CrystalActive && me.Buffs.ContainsKey("slaughter_wind"));
         string skillDesc = me.CrystalActive ? CrystalSkillText.Describe(heroId, me.CrystalBranch, slot, skill, magicBonus) : skill.Describe;
 
+        if (isXyhQ && purity <= 0)
+        {
+            _selection.Text = "当前洁净点为 0，无法释放【洁净之灵】（受到伤害可累积洁净点，上限 8）";
+            return;
+        }
         if (me.Mp < mpCost)
         {
-            _selection.Text = $"魔法不足：{skill.Name} 需要 {mpCost} 点魔法（当前 {me.Mp}）";
+            _selection.Text = isXyhQ
+                ? $"魔法不足：【洁净之灵】需要 {mpCost} 点魔法（当前 {me.Mp}，洁净点 {purity} / 8）"
+                : $"魔法不足：{skill.Name} 需要 {mpCost} 点魔法（当前 {me.Mp}）";
             AppendLog($"魔法不足，无法释放【{skill.Name}】。", "red");
             return;
         }
@@ -1011,7 +1184,9 @@ public partial class Battle : Control
         }
 
         _pendingAction = new ActionDto("skill", slot.ToString());
-        _selection.Text = $"已选择【{slot}】{skill.Name}（耗蓝 {mpCost}）：{skillDesc.Replace('\n', ' ')} — 点【确定】提交";
+        _selection.Text = isXyhQ
+            ? $"已选择【{slot}】{skill.Name}（当前洁净点 {purity} 点，消耗魔法 {mpCost}）：{skillDesc.Replace('\n', ' ')} — 点【确定】提交"
+            : $"已选择【{slot}】{skill.Name}（耗蓝 {mpCost}）：{skillDesc.Replace('\n', ' ')} — 点【确定】提交";
     }
 
     private void OnAttackPressed()

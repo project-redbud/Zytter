@@ -137,12 +137,45 @@ public partial class Login : Control
                 return;
             }
 
-            GetTree().ChangeSceneToFile("res://scenes/MainMenu.tscn");
+            await TryResumeActiveGameAsync();
         }
         catch
         {
             ClearSession("无法连接服务器，请检查服务器地址。");
         }
+    }
+
+    /// <summary>
+    /// 登录成功后检测是否还有进行中的禁选/对局：有则直接接回对应房间（关闭游戏重开也能接回），
+    /// 否则进入主界面。
+    /// </summary>
+    private async Task TryResumeActiveGameAsync()
+    {
+        string target = "res://scenes/MainMenu.tscn";
+        try
+        {
+            if (!IsInsideTree()) return;
+            await Net.Instance.EnsureLobbyAsync();
+            var active = await Net.Instance.Lobby!.InvokeAsync<ActiveGameDto?>("GetActiveGame", Net.Instance.Token)
+                .WaitAsync(TimeSpan.FromSeconds(5));
+            if (active is not null && !string.IsNullOrEmpty(active.Kind) && active.RoomId != Guid.Empty)
+            {
+                Net.Instance.RoomId = active.RoomId;
+                Net.Instance.Side = active.Side;
+                target = active.Kind switch
+                {
+                    "draft" => "res://scenes/Draft.tscn",
+                    "battle" => "res://scenes/Battle.tscn",
+                    _ => "res://scenes/MainMenu.tscn",
+                };
+            }
+        }
+        catch (Exception ex)
+        {
+            GD.PrintErr($"[login] 检测进行中对局失败：{ex.Message}");
+        }
+        if (IsInsideTree())
+            GetTree().ChangeSceneToFile(target);
     }
 
     private void ClearSession(string message)
@@ -332,7 +365,7 @@ public partial class Login : Control
                 Net.Instance.Token = result.Token!;
                 Net.Instance.Username = result.Username ?? _username.Text.Trim();
                 Net.Instance.SaveSession();
-                GetTree().ChangeSceneToFile("res://scenes/MainMenu.tscn");
+                await TryResumeActiveGameAsync();
             }
             else
             {

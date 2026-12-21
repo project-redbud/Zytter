@@ -108,6 +108,14 @@ public sealed class BattleSession
     /// <summary>该方当前是否处于托管状态。</summary>
     public bool IsAutoPlay(BattleSide side) => _autoPlay[side];
 
+    /// <summary>掉线后由服务器代为托管（重连时自动取消托管、交还操作权）。</summary>
+    private readonly HashSet<BattleSide> _autoDisconnected = new();
+
+    private readonly HashSet<BattleSide> _disconnected = new();
+
+    /// <summary>该方当前是否处于掉线重连等待状态。</summary>
+    public bool IsDisconnected(BattleSide side) => _disconnected.Contains(side);
+
     private readonly Dictionary<BattleSide, PlayerAction?> _pendingActions = new();
     private readonly List<BattleEvent> _log = new();
 
@@ -377,7 +385,7 @@ public sealed class BattleSession
         // 上限提升的同一时刻回复对应生命值（满血时同步抬升当前生命，残血时也会等量回复）
         int actual = current.Stats.AddHp(hpBonus);
         if (actual > 0)
-            Emit(new HealedEvent(NextSeq(), side, current.Id, actual));
+            Emit(new HealedEvent(NextSeq(), side, current.Id, actual, "商店成长"));
         current.Stats.AddPhysicalDamageReduction(0.05);
     }
 
@@ -590,7 +598,16 @@ public sealed class BattleSession
         caster.Stats.AddMp(-runtime.Definition.Mp);
         Emit(new SkillCastEvent(NextSeq(), side, runtime.Definition.Id, runtime.Definition.Name, runtime.Definition.Mp));
 
-        effect.Execute(ctx);
+        string? previousSkill = _activeSkillName;
+        _activeSkillName = runtime.Definition.Name;
+        try
+        {
+            effect.Execute(ctx);
+        }
+        finally
+        {
+            _activeSkillName = previousSkill;
+        }
 
         // 星辰陨落追加 Q：扣 Q 耗蓝并执行 Q 效果
         if (chainQ)
@@ -599,7 +616,16 @@ public sealed class BattleSession
             caster.Stats.AddMp(-q.Definition.Mp);
             Emit(new SkillCastEvent(NextSeq(), side, q.Definition.Id, q.Definition.Name, q.Definition.Mp));
             var qCtx = new SkillCastContext { Session = this, Caster = caster, Target = target, Slot = SkillSlot.Q, Runtime = q };
-            SkillEffects.Get(q.Definition.Effect).Execute(qCtx);
+            string? previousSkill2 = _activeSkillName;
+            _activeSkillName = q.Definition.Name;
+            try
+            {
+                SkillEffects.Get(q.Definition.Effect).Execute(qCtx);
+            }
+            finally
+            {
+                _activeSkillName = previousSkill2;
+            }
         }
     }
 
@@ -676,6 +702,7 @@ public sealed class BattleSession
                     d = Math.Max(0, d - Math.Min(4, d));
                     if (guards <= 0)
                         Emit(new BuffRemovedEvent(NextSeq(), side, victim.Id, "princess_order", "公主号令"));
+                    EmitSkillInfo(side, "guards", (int)guards); // 灼烧消耗禁卫军同样同步剩余数量
                 }
                 if (victim.Buffs.Get("hourglass") is { } hourglass)
                 {
@@ -693,9 +720,10 @@ public sealed class BattleSession
                     if (dealt > 0)
                     {
                         source.DamageDealt += dealt;
+                        source.MagicDamageDealt += dealt; // 灼烧为魔法伤害，计入结晶激活累计
                         Player(source.Side).TotalDamageDealt += dealt;
                         Player(victim.Side).TotalDamageTaken += dealt;
-                        Emit(new DamageDealtEvent(NextSeq(), side, victim.Id, dealt, DamageType.Magical));
+                        Emit(new DamageDealtEvent(NextSeq(), side, victim.Id, dealt, DamageType.Magical, "灼烧", source.Side));
                     }
                 }
 
@@ -746,7 +774,7 @@ public sealed class BattleSession
             double app = StatsResolver.MagicPenetration(this, holder);
             double enemyAdf = StatsResolver.MagicDefense(this, enemy);
             int d = Math.Max(0, (int)Math.Round(buff.V1 * factor - ((1 - app) * enemyAdf)));
-            DamageCalculator.Magic(this, holder, enemy, d, isEquipmentPassive: false);
+            DamageCalculator.Magic(this, holder, enemy, d, isEquipmentPassive: false, source: "时光沙漏");
         }
     }
 
@@ -894,14 +922,19 @@ public sealed class BattleSession
         }
     }
 
-    /// <summary>结晶之力激活检查（herotime>=7 或累计伤害>=20）。</summary>
+    /// <summary>正在结算的技能名（供伤害/回复事件标注来源；技能效果执行期间设置）。</summary>
+    private string? _activeSkillName;
+
+    public string? ActiveSkillName => _activeSkillName;
+
+    /// <summary>结晶之力激活检查（设定：上场 5 回合 或 累计造成 20 点魔法伤害）。</summary>
     private void CrystalChecks()
     {
         foreach (var side in new[] { BattleSide.A, BattleSide.B })
         {
             var c = Player(side).Current;
             if (c is null || !c.Hero.Crystal || c.CrystalActive) continue;
-            if (c.HeroTime >= 7 || c.DamageDealt >= 20)
+            if (c.HeroTime >= 5 || c.MagicDamageDealt >= 20)
                 Emit(new CrystalReadyEvent(NextSeq(), side));
         }
     }
@@ -921,7 +954,7 @@ public sealed class BattleSession
                 || defender is null || defender.IsDead) continue;
 
             int d = DamageCalculator.ComputeMagicDamage(this, attacker, defender, 4);
-            DamageCalculator.Magic(this, attacker, defender, d, isEquipmentPassive: true);
+            DamageCalculator.Magic(this, attacker, defender, d, isEquipmentPassive: true, source: "紫月神杖");
         }
     }
 
@@ -929,7 +962,7 @@ public sealed class BattleSession
     public void ProcRedMoon(Combatant attacker, Combatant defender)
     {
         int d = DamageCalculator.ComputeMagicDamage(this, attacker, defender, (int)Math.Round(defender.Stats.MaxHp * 0.14));
-        DamageCalculator.Magic(this, attacker, defender, d, isEquipmentPassive: true);
+        DamageCalculator.Magic(this, attacker, defender, d, isEquipmentPassive: true, source: "二阶红月神杖");
     }
 
     /// <summary>紫月神杖被动：施放后第 1、2 回合结束时各造成 4 点魔法伤害（装备被动链）。</summary>
@@ -1119,7 +1152,7 @@ public sealed class BattleSession
             {
                 int actual = combatant.Stats.AddHp((int)Math.Round(hpp));
                 if (actual > 0)
-                    Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual));
+                    Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual, "生命回复"));
             }
 
             // 洁净之灵（单数回合施放 Q 后的回合末回复）
@@ -1129,7 +1162,7 @@ public sealed class BattleSession
                 q.SetState("heal_pending", 0);
                 int actual = combatant.Stats.AddHp((int)pendingHeal);
                 if (actual > 0)
-                    Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual));
+                    Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual, "洁净之灵"));
             }
 
             // 低血保底：HP ≤ 30% 最大生命 → + round(最大生命 * 7%)
@@ -1138,7 +1171,7 @@ public sealed class BattleSession
                 int heal = (int)Math.Round(combatant.Stats.MaxHp * Config.LowHpHealRatio);
                 int actual = combatant.Stats.AddHp(heal);
                 if (actual > 0)
-                    Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual));
+                    Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual, "低血保底"));
             }
 
             // 魔法回复（除非被重伤/月光剑/予恋之花封锁）
@@ -1336,7 +1369,7 @@ public sealed class BattleSession
         if (violated)
         {
             combatant.Stats.AddDefense(-2); // 违反神谕：永久损失 2 点护甲
-            Emit(new DamageDealtEvent(NextSeq(), side, combatant.Id, 0, DamageType.True));
+            Emit(new DamageDealtEvent(NextSeq(), side, combatant.Id, 0, DamageType.True, "神谕违规", null));
             EmitSkillInfo(side, "oracle_result", 1); // 1=违反
         }
         else
@@ -1382,7 +1415,7 @@ public sealed class BattleSession
                 {
                     int actual = combatant.Stats.AddHp(2);
                     if (actual > 0)
-                        Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual));
+                        Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual, "回复药"));
                 }
                 break;
 
@@ -1618,7 +1651,7 @@ public sealed class BattleSession
         {
             int actual = combatant.Stats.AddHp(5);
             if (actual > 0)
-                Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual));
+                Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual, "高级复苏胶囊"));
         }
 
         ClearControlStatus(combatant);
@@ -1801,12 +1834,36 @@ public sealed class BattleSession
         Finish(side.Opponent(), VictoryReason.Surrender);
     }
 
-    /// <summary>玩家掉线：对方判胜。</summary>
+    /// <summary>
+    /// 玩家掉线：不再直接判负，改为开启托管让 AI 代打，比赛继续进行；
+    /// 玩家重新连接后调用 <see cref="Reconnect"/> 交还操作权（直到比赛结束都可重连）。
+    /// </summary>
     public void Disconnect(BattleSide side)
     {
         if (IsFinished) return;
+        if (!_disconnected.Add(side)) return;
         Emit(new DisconnectedEvent(NextSeq(), side));
-        Finish(side.Opponent(), VictoryReason.Disconnect);
+        if (!_autoPlay[side])
+        {
+            _autoPlay[side] = true;
+            _autoDisconnected.Add(side);
+            Emit(new AutoPlayChangedEvent(NextSeq(), side, true));
+        }
+    }
+
+    /// <summary>
+    /// 玩家重新连接：若当前托管是掉线自动开启的，则取消托管并把操作权交还玩家。
+    /// 若托管是玩家自行开启的则保持不变。
+    /// </summary>
+    public void Reconnect(BattleSide side)
+    {
+        if (IsFinished) return;
+        if (!_disconnected.Remove(side)) return;
+        if (_autoDisconnected.Remove(side) && _autoPlay[side])
+        {
+            _autoPlay[side] = false;
+            Emit(new AutoPlayChangedEvent(NextSeq(), side, false));
+        }
     }
 
     // ==================== 终局 ====================

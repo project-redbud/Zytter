@@ -68,11 +68,18 @@ public sealed record SkillCastEvent(long Seq, BattleSide Side, int SkillId, stri
 
 public sealed record ItemUsedEvent(long Seq, BattleSide Side, int ItemId, string ItemName) : BattleEvent(Seq);
 
-public sealed record DamageDealtEvent(long Seq, BattleSide TargetSide, int TargetCombatantId, int Amount, DamageType Type) : BattleEvent(Seq);
+/// <summary>
+/// 伤害事件。Source = 伤害来源显示名（普攻/技能名/灼烧/紫月神杖/二阶红月神杖/时光沙漏等），
+/// SourceSide = 造成伤害的一方（无来源时为 null）。
+/// </summary>
+public sealed record DamageDealtEvent(
+    long Seq, BattleSide TargetSide, int TargetCombatantId, int Amount, DamageType Type,
+    string Source = "", BattleSide? SourceSide = null) : BattleEvent(Seq);
 
-public sealed record HealedEvent(long Seq, BattleSide Side, int CombatantId, int Amount) : BattleEvent(Seq);
+/// <summary>回复事件。Source = 回复来源显示名（光炽剑/学生会的会徽/洁净之灵/商店成长/回复药等）。</summary>
+public sealed record HealedEvent(long Seq, BattleSide Side, int CombatantId, int Amount, string Source = "") : BattleEvent(Seq);
 
-public sealed record MpChangedEvent(long Seq, BattleSide Side, int CombatantId, int Delta) : BattleEvent(Seq);
+public sealed record MpChangedEvent(long Seq, BattleSide Side, int CombatantId, int Delta, string Source = "") : BattleEvent(Seq);
 
 public sealed record BuffAppliedEvent(long Seq, BattleSide Side, int CombatantId, string BuffId, string BuffName, int Stacks, int DurationRounds) : BattleEvent(Seq);
 

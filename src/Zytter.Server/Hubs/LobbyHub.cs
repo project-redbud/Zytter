@@ -22,6 +22,7 @@ public sealed class LobbyHub : Hub
     private readonly MatchConfirmHost _confirmHost;
     private readonly DraftRegistry _drafts;
     private readonly DraftLoopHost _draftLoop;
+    private readonly BattleRegistry _battles;
     private readonly ILogger<LobbyHub> _logger;
 
     /// <summary>账户 → 连接（用于匹配成功定向推送）。</summary>
@@ -34,6 +35,7 @@ public sealed class LobbyHub : Hub
         MatchConfirmHost confirmHost,
         DraftRegistry drafts,
         DraftLoopHost draftLoop,
+        BattleRegistry battles,
         ILogger<LobbyHub> logger)
     {
         _accounts = accounts;
@@ -42,6 +44,7 @@ public sealed class LobbyHub : Hub
         _confirmHost = confirmHost;
         _drafts = drafts;
         _draftLoop = draftLoop;
+        _battles = battles;
         _logger = logger;
     }
 
@@ -72,6 +75,35 @@ public sealed class LobbyHub : Hub
             return false;
         Connections[account.Id] = Context.ConnectionId;
         return true;
+    }
+
+    /// <summary>
+    /// 查询账号当前是否有进行中的禁选或对局：玩家关闭游戏后重新登录时用于自动接回房间。
+    /// 返回 null（或 Kind 为空）表示没有进行中的对局。
+    /// </summary>
+    public async Task<ActiveGameDto?> GetActiveGame(string token)
+    {
+        var account = await _accounts.GetByTokenAsync(token)
+            ?? throw new HubException("无效的登录凭证");
+
+        foreach (var room in _battles.All)
+        {
+            if (room.Session.IsFinished) continue;
+            if (room.GetSide(account.Id) is { } side)
+                return new ActiveGameDto("battle", room.Id, side.ToString());
+        }
+
+        foreach (var draft in _drafts.All)
+        {
+            if (draft.IsCompleted) continue;
+            var owner = _draftLoop.GetOwner(draft.RoomId);
+            if (owner is null) continue;
+            if (owner.Value.AccountA == account.Id)
+                return new ActiveGameDto("draft", draft.RoomId, "A");
+            if (owner.Value.AccountB == account.Id)
+                return new ActiveGameDto("draft", draft.RoomId, "B");
+        }
+        return null;
     }
 
     /// <summary>登出：释放在线占用（退出登录时调用，允许同账号后续重新登录）。</summary>

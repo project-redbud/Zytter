@@ -7,10 +7,10 @@ namespace Zytter.Core.Skills;
 public static class SkillHelpers
 {
     /// <summary>技能魔法伤害标准结算：基础值 → 魔抗削减 → 魔法链。</summary>
-    public static void DealMagic(BattleSession session, Combatant caster, Combatant target, int baseDamage)
+    public static void DealMagic(BattleSession session, Combatant caster, Combatant target, int baseDamage, string? source = null)
     {
         int d = DamageCalculator.ComputeMagicDamage(session, caster, target, baseDamage);
-        DamageCalculator.Magic(session, caster, target, d, isEquipmentPassive: false);
+        DamageCalculator.Magic(session, caster, target, d, isEquipmentPassive: false, source: source);
     }
 
     /// <summary>

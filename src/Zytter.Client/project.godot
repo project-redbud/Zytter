@@ -18,6 +18,7 @@ config/icon="res://assets/ui/logo.png"
 [autoload]
 
 Net="*res://scripts/Net.cs"
+TooltipService="*res://scripts/TooltipService.cs"
 
 [display]
 

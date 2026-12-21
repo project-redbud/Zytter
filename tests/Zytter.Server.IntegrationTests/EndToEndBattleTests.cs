@@ -21,6 +21,7 @@ public sealed record BattleSnapshotDto(Guid RoomId, string Side, int Round, int 
 public sealed record ActionDto(string Kind, string? Slot = null, int? ItemId = null, bool ChainQ = false);
 public sealed record DraftSnapshotDto(Guid RoomId, string Side, string Phase, int StepIndex, double StepRemainingSeconds,
     int[] HeroPool, int[] BansA, int[] BansB, int[] PicksA, int[] PicksB);
+public sealed record ActiveGameDto(string Kind, Guid RoomId, string Side);
 
 /// <summary>
 /// 端到端集成测试：两个真实 SignalR 客户端走完整流程
@@ -158,6 +159,13 @@ public class EndToEndBattleTests
         Assert.Equal(35, snapA.RoundLimit);
         Assert.Equal(3, snapA.RosterA.Length);
 
+        // 登录后活跃对局检测：重新登录可据此自动接回房间
+        var activeA = await lobbyA.InvokeAsync<ActiveGameDto?>("GetActiveGame", loginA.Token!);
+        Assert.NotNull(activeA);
+        Assert.Equal("battle", activeA!.Kind);
+        Assert.Equal(foundA.RoomId, activeA.RoomId);
+        Assert.Equal("A", activeA.Side);
+
         // 4. 等待第一回合行动阶段（热身 20 秒 + 准备 3 秒）
         await WaitUntilAsync(() => eventsA.Any(e => e is RoundStartedEvent), TimeSpan.FromSeconds(35));
         await WaitUntilAsync(() => eventsA.Any(e => e is PhaseChangedEvent { Phase: BattlePhase.Action }), TimeSpan.FromSeconds(40));
@@ -176,13 +184,20 @@ public class EndToEndBattleTests
         Assert.Contains(eventsA, e => e is DamageDealtEvent);
         Assert.Contains(eventsB, e => e is DamageDealtEvent);
 
-        // 6. B 掉线 → A 收到 BattleEnded（Disconnect 判胜）
+        // 6. B 掉线 → 不再直接判负：开启掉线托管（AI 代打），比赛继续
         await battleB.DisposeAsync();
-        await WaitUntilAsync(() => eventsA.Any(e => e is BattleEndedEvent), TimeSpan.FromSeconds(15));
+        await WaitUntilAsync(() => eventsA.Any(e => e is AutoPlayChangedEvent { Side: BattleSide.B, Enabled: true }), TimeSpan.FromSeconds(15));
+        Assert.Contains(eventsA, e => e is DisconnectedEvent { Side: BattleSide.B });
+        Assert.DoesNotContain(eventsA, e => e is BattleEndedEvent);
 
-        var result = (BattleEndedEvent)eventsA.First(e => e is BattleEndedEvent);
-        Assert.Equal(VictoryReason.Disconnect, result.Reason);
-        Assert.Equal(BattleSide.A, result.Winner);
+        // 7. B 重新连接 → 取消掉线自动托管，把操作权交还玩家（快照 MyAutoPlay=false）
+        var battleB2 = await ConnectAsync("battle");
+        await using var ____2 = battleB2;
+        var eventsB2 = new ConcurrentQueue<BattleEvent>();
+        battleB2.On<BattleEvent[]>("Events", e => { foreach (var x in e) eventsB2.Enqueue(x); });
+        var snapB2 = await battleB2.InvokeAsync<BattleSnapshotDto>("JoinBattle", new JoinBattleRequest(foundB.RoomId, regB.Token!));
+        Assert.False(snapB2.MyAutoPlay);
+        await WaitUntilAsync(() => eventsA.Any(e => e is AutoPlayChangedEvent { Side: BattleSide.B, Enabled: false }), TimeSpan.FromSeconds(10));
     }
 
     private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)

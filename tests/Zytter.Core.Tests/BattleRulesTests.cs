@@ -584,3 +584,50 @@ public class SkillBehaviorTests
         Assert.Contains(session.Log, e => e is SkillInfoEvent { Key: "oracle_result", Value: 1 });
     }
 }
+
+/// <summary>结晶之力激活条件回归：设定为「上场 5 回合 或 累计造成 20 点魔法伤害」。</summary>
+public class CrystalActivationTests
+{
+    [Fact]
+    public void CrystalActivatesAfterFiveRounds()
+    {
+        var session = BattleTestHelper.CreateSession(seed: 21, rosterA: new[] { 6 }, rosterB: new[] { 4 });
+        for (int round = 1; round <= 4; round++)
+        {
+            BattleTestHelper.EnterActionPhase(session, round);
+            BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        }
+        Assert.Contains(session.Log, e => e is RoundEndedEvent { Round: 4 });
+        Assert.DoesNotContain(session.Log, e => e is CrystalReadyEvent { Side: BattleSide.A });
+
+        BattleTestHelper.EnterActionPhase(session, 5);
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        Assert.Contains(session.Log, e => e is CrystalReadyEvent { Side: BattleSide.A });
+    }
+
+    [Fact]
+    public void CrystalDamageConditionCountsOnlyMagicDamage()
+    {
+        var session = BattleTestHelper.CreateSession(seed: 22, rosterA: new[] { 6 }, rosterB: new[] { 3 });
+        BattleTestHelper.EnterActionPhase(session, 1);
+        var a = session.PlayerA.Current!;
+        var b = session.PlayerB.Current!;
+
+        // 物理伤害只累计总伤害，不计入魔法伤害
+        DamageCalculator.BasicAttack(session, a, b);
+        Assert.True(a.DamageDealt > 0);
+        Assert.Equal(0, a.MagicDamageDealt);
+
+        // 总伤害远超 20 但魔法伤害为 0：不会激活
+        a.DamageDealt = 50;
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        Assert.DoesNotContain(session.Log, e => e is CrystalReadyEvent { Side: BattleSide.A });
+
+        // 累计 20 点魔法伤害 → 下一回合结算后激活
+        DamageCalculator.Magic(session, a, b, 20, isEquipmentPassive: true, source: "test");
+        Assert.Equal(20, a.MagicDamageDealt);
+        BattleTestHelper.EnterActionPhase(session, 2);
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        Assert.Contains(session.Log, e => e is CrystalReadyEvent { Side: BattleSide.A });
+    }
+}

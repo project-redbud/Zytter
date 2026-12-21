@@ -20,6 +20,9 @@ public sealed class BattleHub : Hub
     /// <summary>连接 → 账户映射（Hub 实例按调用创建，状态必须放静态表）。</summary>
     private static readonly ConcurrentDictionary<string, long> ConnectionAccounts = new();
 
+    /// <summary>账户 → 最近一次加入对局的连接（旧连接延迟断开时不得误判新连接掉线）。</summary>
+    private static readonly ConcurrentDictionary<long, string> LatestConnections = new();
+
     public BattleHub(AccountService accounts, BattleRegistry battles)
     {
         _accounts = accounts;
@@ -38,6 +41,10 @@ public sealed class BattleHub : Hub
 
         await Groups.AddToGroupAsync(Context.ConnectionId, BattleLoopHost.GroupName(room.Id));
         ConnectionAccounts[Context.ConnectionId] = account.Id;
+        LatestConnections[account.Id] = Context.ConnectionId;
+
+        // 重连：取消掉线时自动开启的托管，把操作权交还玩家（需在生成快照前执行，使 MyAutoPlay 正确）
+        room.WithSession(s => s.Reconnect(side));
 
         var session = room.Session;
         var mySide = side;
@@ -178,9 +185,15 @@ public sealed class BattleHub : Hub
 
     public override async Task OnDisconnectedAsync(Exception? exception)
     {
-        // 对局中掉线 → 对方判胜（对应旧版 -99 语义）
+        // 对局中掉线：改为托管（AI 代打）并保留房间，玩家可在比赛结束前重连回来
         if (ConnectionAccounts.TryRemove(Context.ConnectionId, out long accountId))
         {
+            if (LatestConnections.TryGetValue(accountId, out var latest) && latest != Context.ConnectionId)
+            {
+                // 该账号已在新连接上重连：旧连接的延迟断开不影响对局
+                await base.OnDisconnectedAsync(exception);
+                return;
+            }
             foreach (var room in _battles.All)
             {
                 if (room.GetSide(accountId) is { } side)

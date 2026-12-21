@@ -341,12 +341,61 @@ public partial class Net : Node
         CallDeferred(nameof(OnServerDisconnected), "client");
     }
 
-    private Task OnHubClosed(string hubName, Exception? exception)
+    private Task OnHubClosed(string hubName, IGameHub connection, Exception? exception)
     {
         if (IsOffline) return Task.CompletedTask; // 离线模式下释放旧在线连接不应触发回登录
+        // 只处理当前生效的连接：已被替换/主动重连释放的旧连接延迟触发 Closed 时直接忽略
+        bool isCurrent = hubName switch
+        {
+            "大厅" => ReferenceEquals(Lobby, connection),
+            "对局" => ReferenceEquals(Battle, connection),
+            "聊天" => ReferenceEquals(Chat, connection),
+            _ => false,
+        };
+        if (!isCurrent) return Task.CompletedTask;
         GD.PrintErr($"{hubName}连接断开：{exception?.Message}");
-        CallDeferred(nameof(OnServerDisconnected), hubName);
+        CallDeferred(nameof(OnHubConnectionLost), hubName);
         return Task.CompletedTask;
+    }
+
+    /// <summary>连接意外断开：对局/禁选界面留在原界面进入重连（托管继续），其它界面回登录页。</summary>
+    private void OnHubConnectionLost(string hubName)
+    {
+        if (IsOffline || _connectionLostHandled) return;
+        var scene = GetTree().CurrentScene;
+        if (scene is Battle battle)
+        {
+            battle.OnHubConnectionLost(hubName);
+            return;
+        }
+        if (scene is Draft draft)
+        {
+            draft.OnHubConnectionLost(hubName);
+            return;
+        }
+        OnServerDisconnected(hubName);
+    }
+
+    /// <summary>
+    /// 对局/禁选重连：丢弃旧连接并重新建立大厅、对局、聊天三条连接。
+    /// 调用方需在新连接上重新注册事件处理器（旧连接上的处理器已随连接释放）。
+    /// </summary>
+    public async Task ReconnectGameAsync()
+    {
+        if (IsOffline) return;
+        var lobby = Lobby;
+        var battle = Battle;
+        var chat = Chat;
+        Lobby = null;
+        Battle = null;
+        Chat = null;
+        await DisposeQuietlyAsync(lobby);
+        await DisposeQuietlyAsync(battle);
+        await DisposeQuietlyAsync(chat);
+        _connectionLostHandled = false;
+        await EnsureLobbyAsync();
+        await EnsureBattleAsync();
+        await EnsureChatAsync();
     }
 
     /// <summary>服务器掉线：清除失效会话并退回登录界面（多 Hub 同时关闭只处理一次）。</summary>
@@ -374,7 +423,7 @@ public partial class Net : Node
     /// 启动失败（服务器不可达/地址错误/超时）时必须释放并清空引用，否则残留的未连接对象
     /// 会让后续点击直接抛 "InvokeCoreAsync cannot be called if the connection is not active"。
     /// </summary>
-    private static async Task<IGameHub> OpenConnectionAsync(IGameHub? existing, string serverUrl, string hub, Func<Exception?, Task> closedHandler)
+    private async Task<IGameHub> OpenConnectionAsync(IGameHub? existing, string serverUrl, string hub, string hubName)
     {
         if (existing is not null && existing.State == HubConnectionState.Connected)
             return existing;
@@ -384,7 +433,7 @@ public partial class Net : Node
             catch { /* 旧连接已失效，忽略释放异常 */ }
         }
         var connection = new SignalRGameHub(BuildConnection(serverUrl, hub));
-        connection.Closed += closedHandler;
+        connection.Closed += ex => OnHubClosed(hubName, connection, ex);
         try
         {
             await connection.StartAsync();
@@ -463,7 +512,7 @@ public partial class Net : Node
             _connectionLostHandled = false;
             return;
         }
-        Lobby = await OpenConnectionAsync(Lobby, ServerUrl, "lobby", ex => OnHubClosed("大厅", ex));
+        Lobby = await OpenConnectionAsync(Lobby, ServerUrl, "lobby", "大厅");
         _connectionLostHandled = false;
     }
 
@@ -474,7 +523,7 @@ public partial class Net : Node
             Battle = _offline.BattleHub;
             return;
         }
-        Battle = await OpenConnectionAsync(Battle, ServerUrl, "battle", ex => OnHubClosed("对局", ex));
+        Battle = await OpenConnectionAsync(Battle, ServerUrl, "battle", "对局");
     }
 
     public async Task EnsureChatAsync()
@@ -484,7 +533,7 @@ public partial class Net : Node
             Chat = _offline.ChatHub;
             return;
         }
-        Chat = await OpenConnectionAsync(Chat, ServerUrl, "chat", ex => OnHubClosed("聊天", ex));
+        Chat = await OpenConnectionAsync(Chat, ServerUrl, "chat", "聊天");
     }
 
     // ==================== 静态资源工具 ====================
