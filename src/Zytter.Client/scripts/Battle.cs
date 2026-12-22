@@ -783,12 +783,22 @@ public partial class Battle : Control
                 }
                 break;
             case BasicAttackEvent attack:
+            {
+                string attackerName = SideName(attack.Side);
                 if (attack.DodgeThreshold <= 0)
-                    AppendLog($"{SideName(attack.Side)}发起普攻（对方无闪避能力，判定掷出 {attack.DodgeRoll}）");
-                else if (attack.Dodged)
-                    AppendLog($"{SideName(attack.Side)}的普攻被闪避！闪避判定：掷出 {attack.DodgeRoll}，需小于 {attack.DodgeThreshold}", "gold");
+                {
+                    AppendLog($"{attackerName}发起普攻");
+                }
                 else
-                    AppendLog($"{SideName(attack.Side)}发起普攻（闪避判定：掷出 {attack.DodgeRoll}，需小于 {attack.DodgeThreshold}，未闪避）");
+                {
+                    // 闪避归属防守方：闪现+（阈值 8 / 80%）或闪现（阈值 6 / 60%）
+                    string defenderName = attack.Side.ToString() == _mySide ? "对方" : "我方";
+                    string dodgeName = attack.DodgeThreshold >= 8 ? "闪现+" : "闪现";
+                    if (attack.Dodged)
+                        AppendLog($"{attackerName}发起普攻，被{defenderName}的【{dodgeName}】闪避！（掷出 {attack.DodgeRoll}，需小于 {attack.DodgeThreshold}）", "gold");
+                    else
+                        AppendLog($"{attackerName}发起普攻（{defenderName}的【{dodgeName}】闪避判定：掷出 {attack.DodgeRoll}，需小于 {attack.DodgeThreshold}，未闪避）");
+                }
                 if (live)
                 {
                     Net.Instance.PlaySfx("atk");
@@ -797,6 +807,7 @@ public partial class Battle : Control
                         _fx.PlayDodge(attack.Side.ToString() != _mySide); // 被攻击方闪避
                 }
                 break;
+            }
             case DamageDealtEvent damage:
             {
                 string typeName = damage.Type switch

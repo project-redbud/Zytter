@@ -108,6 +108,29 @@ public class DodgeRollTests
     }
 
     [Fact]
+    public void DodgeRollFailureStillCarriesFlashThreshold()
+    {
+        // 有闪现但掷骰失败时：事件必须仍携带阈值 6（客户端才能显示「闪现判定未闪避」而不是无闪避能力）
+        for (ulong seed = 1; seed <= 100; seed++)
+        {
+            var session = BattleTestHelper.CreateSession(seed);
+            var attacker = session.PlayerA.Current!;
+            var defender = session.PlayerB.Current!;
+            session.ApplyBuff(defender, session.Catalog.GetBuff("flash"), 1, 3, BuffApplyMode.Keep);
+            int before = session.Log.Count;
+            var result = DamageCalculator.BasicAttack(session, attacker, defender);
+            var evt = session.Log.Skip(before).OfType<BasicAttackEvent>().Single();
+            Assert.Equal(6, evt.DodgeThreshold);
+            if (!evt.Dodged)
+            {
+                Assert.False(result.Dodged);
+                return; // 找到一次失败掷骰即验证完毕
+            }
+        }
+        Assert.Fail("100 个种子内未出现闪现掷骰失败");
+    }
+
+    [Fact]
     public void FlashPlusTakesEightyPercentThreshold()
     {
         var session = BattleTestHelper.CreateSession();
