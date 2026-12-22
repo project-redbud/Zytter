@@ -25,7 +25,9 @@ public class EventSerializationTests
             new DamageDealtEvent(4, BattleSide.A, 1, 5, DamageType.Physical),
             new SkillCastEvent(5, BattleSide.B, 6, "魔王怒", 4),
             new CrystalChosenEvent(6, BattleSide.A, 2, 1, "奕阳"),
-            new BattleEndedEvent(7, BattleSide.A, VictoryReason.Annihilation),
+            new ControlBlockedEvent(7, BattleSide.B, "冰雪十字", Zytter.Core.Heroes.CombatStatus.Incapacitated, "夜宴之声", 2),
+            new DamageDealtEvent(8, BattleSide.A, 1, 5, DamageType.Physical, "普攻", BattleSide.B, 3),
+            new BattleEndedEvent(9, BattleSide.A, VictoryReason.Annihilation),
         };
 
         foreach (var sample in samples)

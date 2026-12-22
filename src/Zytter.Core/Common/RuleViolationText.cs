@@ -28,7 +28,7 @@ public static class RuleViolationText
 
             // ---- 行动合法性 ----
             "no_combatant" => "当前没有可操作的英雄",
-            "pacified" => "英雄处于【战斗不能】状态，无法行动",
+            "pacified" => "英雄处于【战斗不能】状态，无法普通攻击或使用技能（仍可使用消耗品）",
             "controlled" => "英雄正在受到控制，无法行动",
             "disarmed" => "英雄处于【攻击不能】状态，无法普通攻击",
             "silenced" => "英雄处于【施法不能】状态，无法使用技能",

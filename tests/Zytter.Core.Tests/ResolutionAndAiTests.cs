@@ -106,31 +106,82 @@ public class ResolutionAndAiTests
     }
 
     [Fact]
-    public void AiOnlyBuysImmediateSmallPotionUpToThreeTimes()
+    public void AiPrioritizesEquipmentOverSmallPotionsAndBuysEmergencyPotion()
     {
+        // 装备优先：残血时不把金币全砸在小回复药上；金币够红月先买红月（为二阶红做准备）
         var session = BattleTestHelper.CreateSession(seed: 4, rosterA: new[] { 1 }, rosterB: new[] { 4 });
         BattleTestHelper.EnterActionPhase(session, 5);
         BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
         Assert.Equal(BattlePhase.Shop, session.Phase);
 
         var me = session.PlayerA.Current!;
-        me.Stats.AddHp(-(me.Stats.Hp - 1)); // 1 点生命
-        session.PlayerA.Wallet.Add(2);
+        me.Stats.AddHp(-(me.Stats.Hp - 13)); // 约 4 成血（未到斩杀线）
+        SetGold(session.PlayerA, 7);
 
         var driver = new AiDriver();
         driver.TickBattle(session, BattleSide.A, Guid.NewGuid());
 
-        // 只买即买即回的回复药(id 2)，最多 3 次；不买中/大回复药，不放入道具盒
-        Assert.Equal(3, session.PlayerA.SmallPotionPurchased);
-        Assert.Equal(7, me.Stats.Hp);
-        Assert.DoesNotContain(2, session.PlayerA.Box.Items);
-        Assert.DoesNotContain(3, session.PlayerA.Box.Items);
-        Assert.DoesNotContain(4, session.PlayerA.Box.Items);
+        // 7 金币：先买红月神杖(6)；不会出现 3 瓶回复药 + 无针对防具
+        Assert.Contains(14, session.PlayerA.Box.Items);
+        Assert.True(session.PlayerA.SmallPotionPurchased <= 1);
 
-        // 买满 3 次后即使残血、金币充足也不会再选择回血
-        me.Stats.AddHp(-(me.Stats.Hp - 1));
-        session.PlayerA.Wallet.Add(50);
-        Assert.NotEqual(AiBrain.SmallPotionId, AiBrain.ChooseShopPurchase(session, BattleSide.A));
+        // 金币不足买红月时：残血先买大/中回复药（进盒，行动阶段自动使用），不再囤 3 瓶小回复药
+        var poor = BattleTestHelper.CreateSession(seed: 41, rosterA: new[] { 1 }, rosterB: new[] { 4 });
+        BattleTestHelper.EnterActionPhase(poor, 5);
+        BattleTestHelper.PlayRound(poor, new SkipAction(), new SkipAction());
+        var me2 = poor.PlayerA.Current!;
+        me2.Stats.AddHp(-(me2.Stats.Hp - 1));
+        SetGold(poor.PlayerA, 2);
+        driver.TickBattle(poor, BattleSide.A, Guid.NewGuid());
+        Assert.Contains(3, poor.PlayerA.Box.Items); // 2 金中回复药（6 血 + 30% 魔法）
+        Assert.Equal(0, poor.PlayerA.SmallPotionPurchased);
+
+        // 仅剩 1 金时才考虑小回复药；前期最多 2 次
+        var tiny = BattleTestHelper.CreateSession(seed: 42, rosterA: new[] { 1 }, rosterB: new[] { 4 });
+        BattleTestHelper.EnterActionPhase(tiny, 5);
+        BattleTestHelper.PlayRound(tiny, new SkipAction(), new SkipAction());
+        var me3 = tiny.PlayerA.Current!;
+        me3.Stats.AddHp(-(me3.Stats.Hp - 1));
+        SetGold(tiny.PlayerA, 1);
+        Assert.Equal(AiBrain.SmallPotionId, AiBrain.ChooseShopPurchase(tiny, BattleSide.A));
+    }
+
+    [Fact]
+    public void AiFacingMageBuysRedMoonOverSmallPotionsAndRobe()
+    {
+        // 用户反馈场景：7 金币面对法师，不再买 3 瓶回复药 + 维多利娜长袍，而是优先红月神杖
+        var session = BattleTestHelper.CreateSession(seed: 43, rosterA: new[] { 4 }, rosterB: new[] { 9 });
+        BattleTestHelper.EnterActionPhase(session, 5);
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        Assert.Equal(BattlePhase.Shop, session.Phase);
+        var me = session.PlayerA.Current!;
+        me.Stats.AddHp(-(me.Stats.Hp - 12)); // 约 1/3 血但下回合不是斩杀线
+        SetGold(session.PlayerA, 7);
+
+        var driver = new AiDriver();
+        driver.TickBattle(session, BattleSide.A, Guid.NewGuid());
+
+        Assert.Contains(14, session.PlayerA.Box.Items);              // 红月神杖
+        Assert.DoesNotContain(20, session.PlayerA.Box.Items);        // 不买无针对的维多利娜长袍
+        Assert.True(session.PlayerA.SmallPotionPurchased <= 1);      // 不在金币紧缺时狂买小回复药
+
+        // 若确实是致命威胁（1 血面对法核张枫）：优先买针对性的圣月斗篷，而不是无针对长袍
+        var lethal = BattleTestHelper.CreateSession(seed: 44, rosterA: new[] { 8 }, rosterB: new[] { 5 });
+        BattleTestHelper.EnterActionPhase(lethal, 5);
+        BattleTestHelper.PlayRound(lethal, new SkipAction(), new SkipAction());
+        var meLethal = lethal.PlayerA.Current!;
+        meLethal.Stats.AddHp(-(meLethal.Stats.Hp - 1));
+        SetGold(lethal.PlayerA, 7);
+        driver.TickBattle(lethal, BattleSide.A, Guid.NewGuid());
+        Assert.Contains(21, lethal.PlayerA.Box.Items);              // 圣月斗篷（+3 魔抗）
+        Assert.DoesNotContain(20, lethal.PlayerA.Box.Items);        // 不买维多利娜长袍
+    }
+
+    private static void SetGold(BattlePlayer player, int target)
+    {
+        int diff = target - player.Wallet.Gold;
+        if (diff > 0) player.Wallet.Add(diff);
+        else if (diff < 0) player.Wallet.Spend(-diff);
     }
 
     [Fact]
@@ -146,14 +197,16 @@ public class ResolutionAndAiTests
         Assert.Contains(14, s1.Log.OfType<ItemObtainedEvent>().Select(e => e.ItemId)); // 先买红月
         Assert.Contains(26, s1.PlayerA.Box.Items);                                      // 夜宴之声
 
-        // 敌方有郑心予(id 9) → 破军之矛
+        // 敌方郑心予（法核）：优先红月 + 物理长剑，不再花 12 金买低性价比的破军之矛
         var s2 = BattleTestHelper.CreateSession(seed: 6, rosterA: new[] { 4 }, rosterB: new[] { 9 });
         BattleTestHelper.EnterActionPhase(s2, 5);
         BattleTestHelper.PlayRound(s2, new SkipAction(), new SkipAction());
         s2.PlayerA.Wallet.Add(60);
         DrainShop(s2);
 
-        Assert.Contains(19, s2.PlayerA.Box.Items); // 破军之矛
+        Assert.Contains(27, s2.PlayerA.Box.Items); // 二阶红月神杖
+        Assert.Contains(15, s2.PlayerA.Box.Items); // 长剑-朝醉青烟
+        Assert.DoesNotContain(19, s2.PlayerA.Box.Items); // 不买破军之矛
     }
 
     [Fact]
@@ -202,7 +255,7 @@ public class ResolutionAndAiTests
         }
 
         // 罗天杰（普攻系）：金币 4 买不起红月(6)/青烟(10)/猎杀者(8)，买得起的下一档鹰角弓(4)
-        var poor = BattleTestHelper.CreateSession(seed: 30, rosterA: new[] { 4 }, rosterB: new[] { 5 });
+        var poor = BattleTestHelper.CreateSession(seed: 30, rosterA: new[] { 4 }, rosterB: new[] { 12 });
         BattleTestHelper.EnterActionPhase(poor, 5);
         BattleTestHelper.PlayRound(poor, new SkipAction(), new SkipAction());
         Assert.Equal(BattlePhase.Shop, poor.Phase);
@@ -211,7 +264,7 @@ public class ResolutionAndAiTests
         Assert.Equal(16, AiBrain.ChooseShopPurchase(poor, BattleSide.A)); // 鹰角弓
 
         // 金币 20：先买红月(6)+升级二阶(6)，剩 8 时买得起的最高档是猎杀者(8)，而不是攒钱等青烟，也不是按英雄选
-        var rich = BattleTestHelper.CreateSession(seed: 31, rosterA: new[] { 10 }, rosterB: new[] { 5 });
+        var rich = BattleTestHelper.CreateSession(seed: 31, rosterA: new[] { 10 }, rosterB: new[] { 12 });
         BattleTestHelper.EnterActionPhase(rich, 5);
         BattleTestHelper.PlayRound(rich, new SkipAction(), new SkipAction());
         SetGold(rich.PlayerA, 20);
@@ -220,7 +273,7 @@ public class ResolutionAndAiTests
         Assert.Contains(17, rich.PlayerA.Box.Items); // 猎杀者（剩 8 金币能买的最强普攻装）
 
         // 金币 30：买完红月升级后剩 18，直接买最强普攻装青烟(10)，不再选猎杀者/鹰角弓
-        var richest = BattleTestHelper.CreateSession(seed: 32, rosterA: new[] { 4 }, rosterB: new[] { 5 });
+        var richest = BattleTestHelper.CreateSession(seed: 32, rosterA: new[] { 4 }, rosterB: new[] { 12 });
         BattleTestHelper.EnterActionPhase(richest, 5);
         BattleTestHelper.PlayRound(richest, new SkipAction(), new SkipAction());
         SetGold(richest.PlayerA, 30);
@@ -229,6 +282,54 @@ public class ResolutionAndAiTests
         Assert.Contains(15, richest.PlayerA.Box.Items); // 青烟
         Assert.DoesNotContain(17, richest.PlayerA.Box.Items);
         Assert.DoesNotContain(16, richest.PlayerA.Box.Items);
+    }
+
+    [Fact]
+    public void PhysicalWeaponUpgradesToLongswordAndEquipsReplacingWeakerWeapon()
+    {
+        // 已有二阶红月 + 鹰角弓：金币足够should买长剑并替换鹰角弓，而不是占满 2 槽后不再升级
+        var session = BattleTestHelper.CreateSession(seed: 33, rosterA: new[] { 4 }, rosterB: new[] { 12 });
+        BattleTestHelper.EnterActionPhase(session, 5);
+        BattleTestHelper.PlayRound(session, new SkipAction(), new SkipAction());
+        var me = session.PlayerA.Current!;
+        me.Equipment.Wear(EquipmentSlot.Z, 27); // 二阶红月
+        me.Equipment.Wear(EquipmentSlot.X, 16); // 鹰角弓
+        SetGold(session.PlayerA, 10);
+
+        Assert.Equal(15, AiBrain.ChooseShopPurchase(session, BattleSide.A)); // 长剑-朝醉青烟
+
+        var driver = new AiDriver();
+        var roomId = Guid.NewGuid();
+        driver.TickBattle(session, BattleSide.A, roomId); // 购买
+        Assert.Contains(15, session.PlayerA.Box.Items);
+
+        // 下一回合行动阶段：自动把长剑换到 X 槽（鹰角弓回盒）
+        BattleTestHelper.Tick(session, 20.01);
+        while (session.Phase != BattlePhase.Action)
+            BattleTestHelper.Tick(session, 0.25);
+        driver.TickBattle(session, BattleSide.A, roomId);
+
+        var worn = session.PlayerA.Current!.Equipment;
+        Assert.Equal(27, worn.GetWorn(EquipmentSlot.Z));
+        Assert.Equal(15, worn.GetWorn(EquipmentSlot.X));
+        Assert.Contains(16, session.PlayerA.Box.Items);
+    }
+
+    [Fact]
+    public void LateGameCloakReplacesRobeAgainstMagicDamage()
+    {
+        // 后期仍穿长袍但敌方为法核：圣月斗篷应替换长袍
+        var session = BattleTestHelper.CreateSession(seed: 34, rosterA: new[] { 4 }, rosterB: new[] { 8 });
+        BattleTestHelper.EnterActionPhase(session, 15);
+        var me = session.PlayerA.Current!;
+        me.Equipment.Wear(EquipmentSlot.Z, 27); // 二阶红月
+        me.Equipment.Wear(EquipmentSlot.X, 20); // 维多利娜长袍
+        session.PlayerA.Box.Add(21);            // 盒中已有圣月斗篷
+
+        var decision = AiBrain.ChooseEquip(session, BattleSide.A);
+        Assert.NotNull(decision);
+        Assert.Equal(21, decision!.Value.ItemId);
+        Assert.Equal(EquipmentSlot.X, decision.Value.Slot);
     }
 
     private static void DrainShop(BattleSession session)

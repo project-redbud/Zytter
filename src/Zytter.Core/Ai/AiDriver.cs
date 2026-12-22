@@ -151,19 +151,14 @@ public sealed class AiDriver
         catch (RuleViolationException) { /* 无复苏道具时忽略 */ }
     }
 
-    /// <summary>行动阶段尝试穿戴盒中装备（穿戴后装备离开道具盒，天然幂等）。</summary>
+    /// <summary>行动阶段尝试穿戴最佳装备（必要时替换较弱的一件；穿戴后装备离开道具盒，天然幂等）。</summary>
     private static void HandleEquip(BattleSession session, BattleSide aiSide)
     {
-        int? itemId = AiBrain.ChooseEquip(session, aiSide);
-        if (itemId is null) return;
-
-        var me = session.Player(aiSide).Current;
-        if (me is null) return;
-        var slot = me.Equipment.GetWorn(EquipmentSlot.Z) is null ? EquipmentSlot.Z : EquipmentSlot.X;
+        if (AiBrain.ChooseEquip(session, aiSide) is not EquipDecision decision) return;
 
         try
         {
-            session.Execute(new EquipCommand(aiSide, slot, itemId.Value));
+            session.Execute(new EquipCommand(aiSide, decision.Slot, decision.ItemId));
         }
         catch (RuleViolationException) { /* 槽位/物品变化时忽略 */ }
     }

@@ -39,6 +39,7 @@ namespace Zytter.Core.Battle;
 [JsonDerivedType(typeof(RoundEndedEvent), "round_ended")]
 [JsonDerivedType(typeof(CrystalReadyEvent), "crystal_ready")]
 [JsonDerivedType(typeof(CrystalChosenEvent), "crystal_chosen")]
+[JsonDerivedType(typeof(ControlBlockedEvent), "control_blocked")]
 [JsonDerivedType(typeof(PauseStateChangedEvent), "pause_changed")]
 [JsonDerivedType(typeof(SurrenderEvent), "surrender")]
 [JsonDerivedType(typeof(AutoPlayChangedEvent), "auto_play_changed")]
@@ -71,10 +72,11 @@ public sealed record ItemUsedEvent(long Seq, BattleSide Side, int ItemId, string
 /// <summary>
 /// 伤害事件。Source = 伤害来源显示名（普攻/技能名/灼烧/紫月神杖/二阶红月神杖/时光沙漏等），
 /// SourceSide = 造成伤害的一方（无来源时为 null）。
+/// Amount = 实际扣血量；Overflow = 溢出伤害（本次伤害超过对方剩余生命的部分，仅用于展示完整伤害值）。
 /// </summary>
 public sealed record DamageDealtEvent(
     long Seq, BattleSide TargetSide, int TargetCombatantId, int Amount, DamageType Type,
-    string Source = "", BattleSide? SourceSide = null) : BattleEvent(Seq);
+    string Source = "", BattleSide? SourceSide = null, int Overflow = 0) : BattleEvent(Seq);
 
 /// <summary>回复事件。Source = 回复来源显示名（光炽剑/学生会的会徽/洁净之灵/商店成长/回复药等）。</summary>
 public sealed record HealedEvent(long Seq, BattleSide Side, int CombatantId, int Amount, string Source = "") : BattleEvent(Seq);
@@ -136,6 +138,14 @@ public sealed record RoundEndedEvent(long Seq, int Round, int NextRound) : Battl
 public sealed record CrystalReadyEvent(long Seq, BattleSide Side) : BattleEvent(Seq);
 
 public sealed record CrystalChosenEvent(long Seq, BattleSide Side, int Branch, int HeroId = 0, string HeroName = "") : BattleEvent(Seq);
+
+/// <summary>
+/// 强控制被抵挡（夜宴之声消耗次数 / 复苏免疫）。
+/// SourceName=来源技能名（如冰雪十字），Control=被抵挡的控制类型，Blocker=抵挡来源（夜宴之声/复苏），
+/// RemainingUses=夜宴之声抵挡后的剩余次数（0 表示耗尽）或复苏剩余回合数。
+/// </summary>
+public sealed record ControlBlockedEvent(
+    long Seq, BattleSide Side, string SourceName, CombatStatus Control, string Blocker, int RemainingUses = 0) : BattleEvent(Seq);
 
 public sealed record PauseStateChangedEvent(long Seq, BattleSide Side, bool Paused, int RemainingSeconds) : BattleEvent(Seq);
 

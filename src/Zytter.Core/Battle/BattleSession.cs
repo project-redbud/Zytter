@@ -723,8 +723,14 @@ public sealed class BattleSession
                         source.MagicDamageDealt += dealt; // 灼烧为魔法伤害，计入结晶激活累计
                         Player(source.Side).TotalDamageDealt += dealt;
                         Player(victim.Side).TotalDamageTaken += dealt;
-                        Emit(new DamageDealtEvent(NextSeq(), side, victim.Id, dealt, DamageType.Magical, "灼烧", source.Side));
                     }
+                    int overflow = Math.Max(0, d - dealt);
+                    Emit(new DamageDealtEvent(NextSeq(), side, victim.Id, dealt, DamageType.Magical, "灼烧", source.Side, overflow));
+                }
+                else
+                {
+                    // 灼烧被魔抗/禁卫军/沙漏抵消为 0 时也记录一条伤害日志
+                    Emit(new DamageDealtEvent(NextSeq(), side, victim.Id, 0, DamageType.Magical, "灼烧", source.Side));
                 }
 
                 // 紫月/二阶红月：只在原施法者（奕阳）存活在场且自己佩戴时追加（自己造成伤害触发）
@@ -1278,20 +1284,22 @@ public sealed class BattleSession
         var combatant = Player(side).Current
             ?? throw new RuleViolationException("no_combatant");
 
-        // 战斗不能 → 不可决定任何行动；受限/完全行动不能已自动跳过
-        if (combatant.Status.Has(CombatStatus.Pacified) && action is not SkipAction)
-            throw new RuleViolationException("pacified");
+        // 战斗不能：只是不能普攻/使用技能（在下方 CanBasicAttack/CanCast 校验拦截），仍允许使用消耗品与放弃行动
         if (combatant.Status.Has(CombatStatus.Incapacitated) || combatant.Status.Has(CombatStatus.Limited))
             throw new RuleViolationException("controlled");
 
         switch (action)
         {
             case BasicAttackAction:
+                if (combatant.Status.Has(CombatStatus.Pacified))
+                    throw new RuleViolationException("pacified");
                 if (!combatant.Status.CanBasicAttack())
                     throw new RuleViolationException("disarmed");
                 break;
 
             case CastSkillAction cast:
+                if (combatant.Status.Has(CombatStatus.Pacified))
+                    throw new RuleViolationException("pacified");
                 if (!combatant.Status.CanCast())
                     throw new RuleViolationException("silenced");
                 var runtime = combatant.GetSkill(cast.Slot)
@@ -1686,16 +1694,19 @@ public sealed class BattleSession
     {
         if (victim.Buffs.Has("revival"))
         {
-            Emit(new ActionSkippedEvent(NextSeq(), victim.Side, $"control_blocked_by_revival:{sourceName}"));
+            int rounds = victim.Buffs.Get("revival")?.RemainingRounds ?? 0;
+            Emit(new ControlBlockedEvent(NextSeq(), victim.Side, sourceName, control, "复苏", rounds));
             return false;
         }
 
         // 夜宴之声：抵挡一次，次数耗尽自动失效
         if (victim.Equipment.IsWorn(26) && Player(victim.Side).NightBanquetUses < 3)
         {
-            Player(victim.Side).NightBanquetUses++;
-            Emit(new ActionSkippedEvent(NextSeq(), victim.Side, $"control_blocked_by_banquet:{sourceName}"));
-            if (Player(victim.Side).NightBanquetUses >= 3)
+            var victimPlayer = Player(victim.Side);
+            victimPlayer.NightBanquetUses++;
+            int remaining = Math.Max(0, 3 - victimPlayer.NightBanquetUses);
+            Emit(new ControlBlockedEvent(NextSeq(), victim.Side, sourceName, control, "夜宴之声", remaining));
+            if (victimPlayer.NightBanquetUses >= 3)
                 RemoveNightBanquet(victim);
             return false;
         }

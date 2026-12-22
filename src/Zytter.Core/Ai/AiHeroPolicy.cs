@@ -22,19 +22,30 @@ public static class AiHeroPolicy
 
     public static IReadOnlyList<PlayerAction> BuildActionCandidates(BattleSession session, BattleSide side)
     {
-        var me = session.Player(side).Current;
+        var player = session.Player(side);
+        var me = player.Current;
         if (me is null || me.IsDead)
             return new PlayerAction[] { new SkipAction() };
 
-        // 战斗不能 / 行动受限：本轮不能行动（由状态机自动跳过）
-        if (me.Status.Has(CombatStatus.Pacified) || me.Status.Has(CombatStatus.Incapacitated) || me.Status.Has(CombatStatus.Limited))
+        // 完全行动不能 / 行动受限：本轮不能行动（由状态机自动跳过）
+        if (me.Status.Has(CombatStatus.Incapacitated) || me.Status.Has(CombatStatus.Limited))
             return new PlayerAction[] { new SkipAction() };
+
+        // 战斗不能：不能普攻与使用技能，但仍可使用消耗品（回复/补蓝）或放弃行动
+        if (me.Status.Has(CombatStatus.Pacified))
+        {
+            var pacified = new List<PlayerAction>();
+            AddEmergencyHeal(player, me, pacified);
+            AddManaFiller(session, player, me, pacified);
+            pacified.Add(new SkipAction());
+            return pacified;
+        }
 
         var enemy = session.Opponent(side).Current;
         var list = new List<PlayerAction>();
 
         // 通用：低血先喝药（大回复药优先）
-        AddEmergencyHeal(session.Player(side), me, list);
+        AddEmergencyHeal(player, me, list);
 
         if (enemy is not null && !enemy.IsDead)
         {
@@ -54,6 +65,9 @@ public static class AiHeroPolicy
                 case 12: PlanWeiDuoLiNa(session, side, me, enemy, list); break;
             }
         }
+
+        // 蓝量见底、关键技能放不出时，用道具盒里的魔力填充剂补蓝（排在英雄技能方案之后、普攻之前）
+        AddManaFiller(session, player, me, list);
 
         bool forceSkip = list.Count > 0 && list[0] is SkipAction;
         bool enemyHourglass = enemy?.Buffs.Has("hourglass") == true;
@@ -130,9 +144,11 @@ public static class AiHeroPolicy
         double burnTick = DamageCalculator.ComputeMagicDamage(session, me, enemy, (int)(5 + bonus));
         double wDmg = DamageCalculator.ComputeMagicDamage(session, me, enemy, (int)(10 + bonus));
 
-        // 屠杀之风：成功率 ≥70%、蓝量富余（留出后续技能消耗）、敌方不是普攻+灼烧就能收掉时先补
+        // 屠杀之风：成功率 ≥70%、蓝量富余（留出后续技能消耗）、敌方不是普攻+灼烧就能收掉时先补；
+        // 斩杀线高危/致命时不再赌层数（先控/保命/打伤害）
+        bool safeToScale = AiLethality.Assess(session, side).Level == LethalityLevel.Safe;
         bool eDue = !hasWind || (windRounds <= 1 && eChance >= 0.8);
-        bool eWorth = eDue && eChance >= 0.7 && me.Status.CanCast() && mp >= eCost + 5
+        bool eWorth = eDue && eChance >= 0.7 && safeToScale && me.Status.CanCast() && mp >= eCost + 5
                       && enemy.Stats.Hp > basicExpected + burnTick;
         if (eWorth && TryAddSkill(list, session, me, SkillSlot.E))
             return;
@@ -175,10 +191,32 @@ public static class AiHeroPolicy
         bool physicalReserve = HasPhysicalAttackGear(session, side, me) || session.Round <= 6;
         bool liberationRoute = me.Buffs.Has("liberation") || (hardEnemy && physicalReserve);
 
-        if (liberationRoute)
+        // 斩杀线评估：高危/致命或残血时绝不再把全部蓝交给解放真名空过回合
+        var threat = AiLethality.Assess(session, side);
+        bool danger = threat.Level != LethalityLevel.Safe || me.Stats.Hp <= me.Stats.MaxHp * 0.5;
+
+        if (liberationRoute && !danger)
         {
-            // 解放真名路线：有 W 放 W，没 W 普攻（蓝不够就等回蓝，不用 Q 抬高 W 耗蓝）
-            if (mp >= wCost && TryAddSkill(list, session, me, SkillSlot.W))
+            int stacks = me.Buffs.Get("liberation")?.Stacks ?? 0;
+            if (stacks < 3)
+            {
+                // 安全时解放真名路线：有 W 放 W（叠层上限 3，避免无尽叠层浪费进攻机会），没 W 普攻
+                double basicExpected = ExpectedPhysicalDamage(session, enemy, BasicAttackRawDamage(session, me, enemy), dodgedByBasic: true);
+                bool canFinish = me.Status.CanBasicAttack() && enemy.Stats.Hp <= basicExpected;
+                if (!canFinish && mp >= wCost && TryAddSkill(list, session, me, SkillSlot.W))
+                    return;
+                return;
+            }
+            // 叠层已够：转为界限突破 + 魔王怒收尾
+        }
+
+        if (liberationRoute && danger)
+        {
+            // 预计被斩杀/残血：留蓝给魔王怒/保命；蓝上限不足 4 先用 Q 界限突破，能放魔王怒就赌秒杀，否则普攻
+            int killCost = me.GetSkill(SkillSlot.E)?.Definition.Mp ?? 4;
+            if (me.Stats.MaxMp < killCost && mp >= qCost && TryAddSkill(list, session, me, SkillSlot.Q))
+                return;
+            if (mp >= killCost && TryAddSkill(list, session, me, SkillSlot.E))
                 return;
             return;
         }
@@ -203,6 +241,17 @@ public static class AiHeroPolicy
                         && me.GetSkill(SkillSlot.W) is not null
                         && me.GetSkill(SkillSlot.Q) is not null
                         && me.Stats.Mp >= wCost + qCost;
+
+        // 斩杀线高危/致命：不做无伤害的星辰陨落起手，直接 Q（偷甲给下回合防御 + 7 点伤害）或普攻保命
+        var threat = AiLethality.Assess(session, side);
+        if (threat.Level != LethalityLevel.Safe)
+        {
+            bool alreadyStealing = me.Buffs.Has("star_rush_steal");
+            if (!alreadyStealing && me.Status.CanCast() && me.Stats.Mp >= qCost
+                && TryAddSkill(list, session, me, SkillSlot.Q))
+                return;
+            return;
+        }
 
         // 连招 W(星辰陨落)+Q(新星冲刺)：首次星辰陨落搭配新星冲刺的小爆发
         if (canChain)
@@ -248,7 +297,9 @@ public static class AiHeroPolicy
             return;
 
         bool eFormed = me.Equipment.StatBonuses.Atk >= 7;
-        bool wantsBone = eFormed && me.HeroTime >= 2 && me.Stats.Hp > 14
+        var threat = AiLethality.Assess(session, side);
+        // 预计被斩杀时不要自损 7 血开断骨剑
+        bool wantsBone = eFormed && me.HeroTime >= 2 && me.Stats.Hp > 14 && threat.Level != LethalityLevel.Lethal
                          && enemy.Stats.Hp > 2 && enemy.Stats.Hp > basicRaw + 1;
         if (wantsBone)
         {
@@ -261,6 +312,12 @@ public static class AiHeroPolicy
                 return;
             return;
         }
+
+        // 面对纯普攻且处于高危/低血时，闪现（60% 闪避普攻）优先于暴怒输出
+        if (!me.Buffs.Has("flash") && mp >= wCost && IsEnemyPhysicalBasic(session, enemy)
+            && (threat.Level != LethalityLevel.Safe || me.Stats.Hp <= me.Stats.MaxHp * 0.7)
+            && TryAddSkill(list, session, me, SkillSlot.W))
+            return;
 
         // 暴怒：+4 攻击并普攻，蓝够就用
         if (mp >= qCost && TryAddSkill(list, session, me, SkillSlot.Q))
@@ -323,6 +380,7 @@ public static class AiHeroPolicy
 
         bool crystal1 = me.CrystalActive && me.CrystalBranch == 1;
         bool crystal2 = me.CrystalActive && me.CrystalBranch == 2;
+        var threat = AiLethality.Assess(session, side);
 
         // 结晶分支2：星月奇迹 14 魔伤且无视行动力，成为主要输出
         if (crystal2 && mp >= eCost && TryAddSkill(list, session, me, SkillSlot.E))
@@ -332,8 +390,10 @@ public static class AiHeroPolicy
         if (!me.Buffs.Has("cloud_top") && mp >= rCost && TryAddSkill(list, session, me, SkillSlot.R))
             return;
 
-        // 连招第二环：强力剥削（削对方 4 护甲，放大后续普攻/物理伤害）
-        if (!enemy.Buffs.Has("exploitation") && mp >= wCost && TryAddSkill(list, session, me, SkillSlot.W))
+        // 连招第二环：强力剥削（削对方 4 护甲，放大后续普攻/物理伤害）；
+        // 绝对斩杀线时不再花一手空过叠削甲，优先直接打伤害
+        if (threat.Level != LethalityLevel.Lethal && !enemy.Buffs.Has("exploitation")
+            && mp >= wCost && TryAddSkill(list, session, me, SkillSlot.W))
             return;
 
         // 结晶分支1（物理路线）：云霄之巅冷却好就继续打
@@ -361,7 +421,9 @@ public static class AiHeroPolicy
 
         // 时光沙漏：成型后低血/面对强硬输出时保命并反伤（被控会早破，但仍优于等死）
         bool hourglassActive = me.Buffs.Has("hourglass");
-        bool sandNeeded = me.Stats.Hp <= me.Stats.MaxHp * 0.55
+        var threat = AiLethality.Assess(session, side);
+        bool sandNeeded = threat.Level == LethalityLevel.Lethal
+                          || me.Stats.Hp <= me.Stats.MaxHp * 0.55
                           || (IsEnemyHardThreat(session, enemy) && me.Stats.Hp <= me.Stats.MaxHp * 0.75);
         if (!hourglassActive && me.HeroTime >= 3 && mp >= eCost && sandNeeded
             && TryAddSkill(list, session, me, SkillSlot.E))
@@ -395,7 +457,11 @@ public static class AiHeroPolicy
             return;
     }
 
-    /// <summary>张可汐：前两回合先 Q 后 W；第 3 回合起优先汐之抉择（永久成长+随机收益），空档补 Q 控场 / W 防物理。</summary>
+    /// <summary>
+    /// 张可汐：前两回合先 Q 后 W；第 3 回合起安全时才叠汐之抉择（永久成长）。
+    /// 斩杀线高危/致命时不叠层：对物理先补冰之羽翼（物理免疫），再用冰雪十字控制；
+    /// 敌方佩戴可用夜宴之声时连续 Q 消耗次数，E 留到夜宴耗尽且自身安全时。
+    /// </summary>
     private static void PlanZhangKeXi(BattleSession session, BattleSide side, Combatant me, Combatant enemy, List<PlayerAction> list)
     {
         int mp = me.Stats.Mp;
@@ -427,13 +493,40 @@ public static class AiHeroPolicy
 
         bool wingsActive = me.Buffs.Has("ice_wings");
         bool physicalEnemy = IsEnemyPhysicalBasic(session, enemy);
+        bool enemyBanquet = enemy.Equipment.IsWorn(26) && session.Opponent(side).NightBanquetUses < 3;
 
-        // 面对物理系且血量偏低、羽翼断了：先补冰之羽翼保命（免疫物理，破碎还能回血）
+        // 斩杀线评估：高危/致命或自身残血时禁止无脑叠汐之抉择
+        var threat = AiLethality.Assess(session, side);
+        bool inDanger = threat.Level != LethalityLevel.Safe || me.Stats.Hp <= me.Stats.MaxHp * 0.5;
+        if (inDanger)
+        {
+            // 对物理爆发：先补冰之羽翼（物理免疫）保命
+            if (!wingsActive && physicalEnemy && mp >= wCost && TryAddSkill(list, session, me, SkillSlot.W))
+                return;
+            // 对法系/物理爆发：冰雪十字造成伤害并让对方下回合完全行动不能（打断节奏）
+            if (mp >= qCost && TryAddSkill(list, session, me, SkillSlot.Q))
+                return;
+            if (!wingsActive && mp >= wCost && TryAddSkill(list, session, me, SkillSlot.W))
+                return;
+            return; // 其余交普攻兜底
+        }
+
+        // 敌方夜宴之声仍在生效：连续 Q 消耗其次数，不浪费回合叠 E
+        if (enemyBanquet)
+        {
+            if (mp >= qCost && TryAddSkill(list, session, me, SkillSlot.Q))
+                return;
+            if (!wingsActive && physicalEnemy && mp >= wCost && TryAddSkill(list, session, me, SkillSlot.W))
+                return;
+            return;
+        }
+
+        // 安全时：物理系且羽翼断了、血量偏低先补羽翼保命
         if (!wingsActive && physicalEnemy && mp >= wCost && me.Stats.Hp <= me.Stats.MaxHp * 0.6
             && TryAddSkill(list, session, me, SkillSlot.W))
             return;
 
-        // 汐之抉择：一定找机会释放（每层永久 +2 冰雪十字/效果二伤害，三选一均收益）
+        // 汐之抉择：仅在安全回合叠永久成长（+2 冰雪十字/效果二伤害）
         if (me.HeroTime >= 3 && mp >= eCost && TryAddSkill(list, session, me, SkillSlot.E))
             return;
 
@@ -455,8 +548,31 @@ public static class AiHeroPolicy
         int rCost = me.GetSkill(SkillSlot.R)?.Definition.Mp ?? 12;
         bool odd = session.Round % 2 == 1;
         bool crystal1 = me.CrystalActive && me.CrystalBranch == 1;
+        bool crystal2 = me.CrystalActive && me.CrystalBranch == 2;
         bool meteorAllowed = odd || crystal1;
         bool hourglass = enemy.Buffs.Has("hourglass");
+        bool loveActive = me.Buffs.Has("love_flower_user") || enemy.Buffs.Has("love_flower_enemy");
+
+        // 斩杀线致命：先开防御（物理爆发→予恋之花 80% 物减+封技；魔法/混合→心源神域回血），
+        // 能靠流星直接收掉对方时才继续流星，避免残血硬打被秒
+        var threat = AiLethality.Assess(session, side);
+        if (threat.Level == LethalityLevel.Lethal)
+        {
+            bool physicalThreat = threat.PhysicalThreat >= threat.MagicThreat;
+            if (physicalThreat && !loveActive && me.Status.CanCast() && mp >= eCost
+                && TryAddSkill(list, session, me, SkillSlot.E))
+                return;
+            if (!me.Buffs.Has("heart_realm") && me.Status.CanCast() && mp >= rCost
+                && TryAddSkill(list, session, me, SkillSlot.R))
+                return;
+
+            int meteorBase = crystal2 ? 20 : 12;
+            bool meteorCanKill = meteorAllowed && mp >= wCost && !hourglass
+                                 && enemy.Stats.Hp <= DamageCalculator.ComputeMagicDamage(session, me, enemy, meteorBase);
+            if (meteorCanKill && TryAddSkill(list, session, me, SkillSlot.W))
+                return;
+            return; // 无可用保命手段则交给普攻兜底
+        }
 
         // 流星（核心输出）：单数回合（或结晶1解除限制）蓝够就放
         if (meteorAllowed && mp >= wCost && !hourglass && TryAddSkill(list, session, me, SkillSlot.W))
@@ -469,7 +585,6 @@ public static class AiHeroPolicy
 
         // 予恋之花：80% 物减 + 封对方技能；回蓝装成形（总回蓝 ≥6，抵消回合末不回蓝的副作用）才用
         bool regenFormed = StatsResolver.MpRegen(session, me) >= 6;
-        bool loveActive = me.Buffs.Has("love_flower_user") || enemy.Buffs.Has("love_flower_enemy");
         if (!loveActive && regenFormed && mp >= eCost && TryAddSkill(list, session, me, SkillSlot.E))
             return;
     }
@@ -531,6 +646,7 @@ public static class AiHeroPolicy
         bool lightSword = me.Buffs.Has("light_sword");
         bool riftAtk = me.Buffs.Has("rift_atk");
         int guards = (int)(me.GetSkill(SkillSlot.R)?.GetState("guards") ?? 0);
+        var threat = AiLethality.Assess(session, side);
 
         // 连招完成：光炽剑+裂缝增攻同时就绪 → 立刻普攻打出最高收益
         if (lightSword && riftAtk && me.Status.CanBasicAttack() && !enemy.Buffs.Has("hourglass"))
@@ -539,6 +655,16 @@ public static class AiHeroPolicy
         // 公主号令：最好一开始就释放，禁卫军耗尽后再补
         if (guards <= 0 && mp >= rCost && TryAddSkill(list, session, me, SkillSlot.R))
             return;
+
+        // 高危/致命：先补防御（闪现+ 对物理普攻 80% 闪避；禁卫军 3 名各挡 4 点），不铺垫长连招
+        if (threat.Level != LethalityLevel.Safe)
+        {
+            if (!me.Buffs.Has("flash_plus") && mp >= qCost && IsEnemyPhysicalBasic(session, enemy)
+                && TryAddSkill(list, session, me, SkillSlot.Q))
+                return;
+            if (threat.Level == LethalityLevel.Lethal)
+                return; // 留给普攻兜底，不开光炽剑/裂缝空过本回合
+        }
 
         // 闪现+：对物理/普攻系防御（80% 闪避普攻 + 2 魔抗）；血量吃紧时优先于后续连招
         if (!me.Buffs.Has("flash_plus") && mp >= qCost && IsEnemyPhysicalBasic(session, enemy)
@@ -561,23 +687,71 @@ public static class AiHeroPolicy
             return;
     }
 
-    /// <summary>维多利娜：纯普攻英雄，圣歌（+3 攻 +2 甲，永久 +1 回蓝）断了就补，其余一直普攻；Q 神谕一般不用。</summary>
+    /// <summary>
+    /// 维多利娜：纯普攻英雄。安全时圣歌→普攻→普攻（圣歌持续 3 回合，可覆盖 2 次普攻，掉了再补）；
+    /// 斩杀线高危/致命或圣歌空窗期能直接普攻收掉对方时，不硬放圣歌空过，改为普攻/回复苟住。
+    /// </summary>
     private static void PlanWeiDuoLiNa(BattleSession session, BattleSide side, Combatant me, Combatant enemy, List<PlayerAction> list)
     {
         int mp = me.Stats.Mp;
         int wCost = me.GetSkill(SkillSlot.W)?.Definition.Mp ?? 8;
-        if (!me.Buffs.Has("anthem_atk") && mp >= wCost && TryAddSkill(list, session, me, SkillSlot.W))
+        bool hasAnthem = me.Buffs.Has("anthem_atk") || me.Buffs.Has("anthem_def");
+        if (hasAnthem)
+            return; // 圣歌生效中（覆盖 2 次普攻）→ 一直普攻
+
+        if (!me.Status.CanCast() || mp < wCost)
             return;
-        // 其余情况交给普攻兜底（神谕不纳入常规循环）
+
+        // 敌方有时光沙漏（普攻被吸收）时，圣歌是唯一有价值的动作
+        if (enemy.Buffs.Has("hourglass"))
+        {
+            TryAddSkill(list, session, me, SkillSlot.W);
+            return;
+        }
+
+        var threat = AiLethality.Assess(session, side);
+        if (threat.Level != LethalityLevel.Safe)
+            return; // 预计被斩杀/高危：普攻苟住（或先用回复药），别硬放圣歌空过
+
+        // 能一发普攻收掉对方就不必起圣歌
+        double basicRaw = BasicAttackRawDamage(session, me, enemy);
+        double basicExpected = ExpectedPhysicalDamage(session, enemy, basicRaw, dodgedByBasic: true);
+        if (me.Status.CanBasicAttack() && enemy.Stats.Hp <= basicExpected)
+            return;
+
+        TryAddSkill(list, session, me, SkillSlot.W);
     }
 
     // ==================== 公共工具 ====================
 
     private static void AddEmergencyHeal(BattlePlayer player, Combatant me, List<PlayerAction> list)
     {
-        if (me.Stats.Hp > me.Stats.MaxHp * 0.5) return;
+        if (me.Stats.Hp > me.Stats.MaxHp * 0.55) return;
         if (player.Box.Contains(4)) list.Add(new UseItemAction(4));
         else if (player.Box.Contains(3)) list.Add(new UseItemAction(3));
+    }
+
+    /// <summary>蓝量见底且存在放不出的技能时，用道具盒里的魔力填充剂补蓝（II 回满 &gt; I 回 7 点）。</summary>
+    private static void AddManaFiller(BattleSession session, BattlePlayer player, Combatant me, List<PlayerAction> list)
+    {
+        if (me.Stats.MaxMp <= 0) return;
+        if (AiDraftStrategy.Profile(session.Catalog, me.Hero.Id).Magical < 0.5) return;
+        if (me.Stats.Mp > Math.Max(2, me.Stats.MaxMp * 0.25)) return;
+
+        bool blocked = false;
+        foreach (var slot in new[] { SkillSlot.Q, SkillSlot.W, SkillSlot.E, SkillSlot.R })
+        {
+            var skill = me.GetSkill(slot);
+            if (skill is not null && skill.Definition.Mp > me.Stats.Mp)
+            {
+                blocked = true;
+                break;
+            }
+        }
+        if (!blocked) return;
+
+        if (player.Box.Contains(8)) list.Add(new UseItemAction(8));
+        else if (player.Box.Contains(7)) list.Add(new UseItemAction(7));
     }
 
     private static bool TryAddSkill(List<PlayerAction> list, BattleSession session, Combatant me, SkillSlot slot, bool chainQ = false)

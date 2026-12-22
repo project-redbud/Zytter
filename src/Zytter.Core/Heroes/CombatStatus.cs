@@ -37,4 +37,17 @@ public static class CombatStatusExtensions
 
     public static bool CanCast(this CombatStatus status) =>
         status.CanAct() && !status.Has(CombatStatus.Silenced) && !status.Has(CombatStatus.Pacified);
+
+    /// <summary>状态位 → 中文名称（日志/提示用）。</summary>
+    public static string DisplayName(this CombatStatus status)
+    {
+        if (status == CombatStatus.None) return "正常";
+        var parts = new List<string>();
+        if (status.Has(CombatStatus.Incapacitated)) parts.Add("完全行动不能");
+        if (status.Has(CombatStatus.Limited)) parts.Add("行动受限");
+        if (status.Has(CombatStatus.Disarmed)) parts.Add("攻击不能");
+        if (status.Has(CombatStatus.Silenced)) parts.Add("施法不能");
+        if (status.Has(CombatStatus.Pacified)) parts.Add("战斗不能");
+        return parts.Count > 0 ? string.Join("+", parts) : status.ToString();
+    }
 }

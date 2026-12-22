@@ -144,6 +144,8 @@ public static class DamageCalculator
             }
 
             // 羽翼分支后的装备触发：二阶红月/紫月仍会触发（源码位置在 else 之外）；破军之矛不触发
+            // 物理伤害被完全免疫也输出一条 0 伤害日志（不计统计）
+            session.Emit(new DamageDealtEvent(session.NextSeq(), defender.Side, defender.Id, 0, DamageType.Physical, sourceLabel, attacker.Side));
             AfterPhysicalDamage(session, attacker, defender, dealt: 0, procPojun: false);
             return new DamageResult { RawDamage = d, FinalDamage = 0, AbsorbedByWings = true };
         }
@@ -367,10 +369,16 @@ public static class DamageCalculator
     /// <summary>扣血（含统计与事件）。attacker 为 null 表示无来源（如真实伤害自伤类）。</summary>
     private static int DeductHp(BattleSession session, Combatant? attacker, Combatant defender, int d, DamageType type, string? source = null)
     {
-        if (d <= 0) return 0;
+        if (d <= 0)
+        {
+            // 伤害被完全抵消/减免为 0 时也输出一条日志事件（不改变任何统计）
+            session.Emit(new DamageDealtEvent(session.NextSeq(), defender.Side, defender.Id, 0, type, source ?? "", attacker?.Side));
+            return 0;
+        }
         int before = defender.Stats.Hp;
         defender.Stats.AddHp(-d);
         int dealt = before - defender.Stats.Hp;
+        int overflow = Math.Max(0, d - dealt);
 
         if (attacker is not null)
         {
@@ -385,7 +393,7 @@ public static class DamageCalculator
         }
         session.Player(defender.Side).TotalDamageTaken += dealt;
 
-        session.Emit(new DamageDealtEvent(session.NextSeq(), defender.Side, defender.Id, dealt, type, source ?? "", attacker?.Side));
+        session.Emit(new DamageDealtEvent(session.NextSeq(), defender.Side, defender.Id, dealt, type, source ?? "", attacker?.Side, overflow));
         return dealt;
     }
 }

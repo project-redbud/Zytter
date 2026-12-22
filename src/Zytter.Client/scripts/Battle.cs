@@ -809,12 +809,14 @@ public partial class Battle : Control
                 string from = string.IsNullOrEmpty(damage.Source)
                     ? ""
                     : $"（来源：{(damage.SourceSide is { } srcSide ? SideName(srcSide) + "·" : "")}{damage.Source}）";
-                AppendLog($"{SideName(damage.TargetSide)}受到 {damage.Amount} 点{typeName}伤害{from}", "red");
+                string overflow = damage.Overflow > 0 ? $"（溢出 {damage.Overflow} 点）" : "";
+                int shownDamage = damage.Amount + damage.Overflow;
+                AppendLog($"{SideName(damage.TargetSide)}受到 {shownDamage} 点{typeName}伤害{overflow}{from}", "red");
                 if (live)
                 {
                     ApplyHpDelta(damage.TargetSide.ToString(), -damage.Amount);
-                    // 浮动伤害数字与受击特效：红=物理 / 蓝=魔法 / 白=真实
-                    _fx.PlayDamage(damage.TargetSide.ToString() == _mySide, damage.Amount, damage.Type);
+                    // 浮动伤害数字与受击特效：红=物理 / 蓝=魔法 / 白=真实（溢出时显示完整伤害值）
+                    _fx.PlayDamage(damage.TargetSide.ToString() == _mySide, shownDamage, damage.Type);
                 }
                 break;
             }
@@ -1001,6 +1003,17 @@ public partial class Battle : Control
             case ActionSkippedEvent skipped:
                 AppendLog($"{SideName(skipped.Side)}放弃行动（{SkipReasonText(skipped.Reason)}）");
                 break;
+            case ControlBlockedEvent blocked:
+            {
+                string who = SideName(blocked.Side);
+                string controlName = blocked.Control.DisplayName();
+                if (blocked.Blocker == "夜宴之声")
+                    AppendLog($"{who}的【夜宴之声】抵挡了【{blocked.SourceName}】的【{controlName}】的控制效果（剩余 {blocked.RemainingUses} 次）", "gold");
+                else
+                    AppendLog($"{who}的【{blocked.Blocker}】免疫了【{blocked.SourceName}】的【{controlName}】的控制效果"
+                              + (blocked.RemainingUses > 0 ? $"（剩余 {blocked.RemainingUses} 回合）" : ""), "gold");
+                break;
+            }
             case BuffAppliedEvent buff:
             {
                 if (live)
@@ -1074,14 +1087,15 @@ public partial class Battle : Control
                 string heroName = chosen.HeroId != 0 && _catalog.Heroes.ContainsKey(chosen.HeroId)
                     ? _catalog.GetHero(chosen.HeroId).Name
                     : chosen.HeroName;
-                string branchEffect = "";
+                string effectText = "";
                 if (chosen.HeroId != 0)
                 {
                     var texts = CrystalBranchTexts(chosen.HeroId);
                     if (chosen.Branch >= 1 && chosen.Branch <= texts.Length)
-                        branchEffect = "：" + texts[chosen.Branch - 1];
+                        effectText = texts[chosen.Branch - 1];
                 }
-                string effectText = string.IsNullOrEmpty(branchEffect) ? $"分支{chosen.Branch}" : branchEffect;
+                if (string.IsNullOrEmpty(effectText))
+                    effectText = $"分支{chosen.Branch}";
                 string who = string.IsNullOrEmpty(heroName)
                     ? SideName(chosen.Side)
                     : $"{SideName(chosen.Side)}【{heroName}】";
