@@ -85,7 +85,9 @@ public static class AiBrain
             return plan;
         }
 
-        var threat = AiLethality.Assess(session, side, forShop: session.Phase == BattlePhase.Shop);
+        // 装备排序使用「忽略我方已穿防御装」的威胁评估：否则穿上斗篷/坚韧盾→威胁降级→排序变化想换下→威胁恢复升级，
+        // 会与 ChooseEquip 形成每 tick 反复替换的自反馈死循环（实机日志曾出现 鹰角弓↔圣月斗篷 无限互穿）。
+        var threat = AiLethality.Assess(session, side, forShop: session.Phase == BattlePhase.Shop, ignoreDefenderEquipment: true);
         bool urgentDefense = threat.Level != LethalityLevel.Safe;
         int effectiveRound = session.Phase == BattlePhase.Shop ? Math.Max(1, session.NextRound) : Math.Max(1, session.Round);
 
@@ -451,6 +453,9 @@ public static class AiBrain
         if (wornZ is int z) { owned.Add(z); wornSet.Add(z); }
         if (wornX is int x) { owned.Add(x); wornSet.Add(x); }
         if (owned.Count == 0) return null;
+
+        // 一阶与二阶红月同为最高优先（Rank 都是 -1），若同时存在会按 id 平局反复互穿：拥有二阶时忽略一阶。
+        if (owned.Contains(RedMoonStaffTier2Id)) owned.Remove(RedMoonStaffId);
 
         // 取评价最高的两件（红月固定第一槽；其余按当前局势计划排序）
         var best = owned.OrderBy(Rank).ThenBy(id => id).Take(2).ToList();

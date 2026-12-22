@@ -76,7 +76,11 @@ public static class AiLethality
 
     /// <summary>评估对手对本方当前英雄的斩杀威胁。</summary>
     /// <param name="forShop">商店阶段：按即将开始的下回合（NextRound、对手登场回合数 +1）评估。</param>
-    public static LethalityAssessment Assess(BattleSession session, BattleSide mySide, bool forShop = false)
+    /// <param name="ignoreDefenderEquipment">
+    /// true 时评估忽略我方（受击方）穿戴装备提供的护甲/魔抗/坚韧盾减伤等加成。
+    /// 用于装备排序/换装决策：避免“穿上斗篷→威胁降级→想换输出→卸下斗篷→威胁升级→又想换斗篷”的自反馈振荡。
+    /// </param>
+    public static LethalityAssessment Assess(BattleSession session, BattleSide mySide, bool forShop = false, bool ignoreDefenderEquipment = false)
     {
         var me = session.Player(mySide).Current;
         var enemy = session.Opponent(mySide).Current;
@@ -99,6 +103,8 @@ public static class AiLethality
         int enemyHeroTime = enemy.HeroTime + (shop ? 1 : 0);
 
         double myAp = StatsResolver.ActionPower(session, me);
+        if (ignoreDefenderEquipment)
+            myAp = Math.Max(0, myAp - me.Equipment.StatBonuses.Xdl);
         double enemyAp = StatsResolver.ActionPower(session, enemy);
         bool enemyPriority = EnemyHasPrioritySkill(session, enemy, enemyHeroTime, effectiveRound);
         var tieFirst = effectiveRound % 2 == 1 ? BattleSide.A : BattleSide.B;
@@ -106,14 +112,14 @@ public static class AiLethality
                           || enemyAp > myAp
                           || (Math.Abs(enemyAp - myAp) < 0.0001 && enemy.Side == tieFirst);
 
-        var burst = EstimateBurst(session, enemy, me, effectiveRound, enemyHeroTime, out double killChance);
+        var burst = EstimateBurst(session, enemy, me, effectiveRound, enemyHeroTime, out double killChance, ignoreDefenderEquipment);
 
         // 场上已生效的持续伤害（灼烧）：每回合末结算一次（无论对手本回合能否行动）
         var burn = EvalResultZero;
         if (me.State.GetValueOrDefault("burn_stacks") > 0 && !me.IsDead)
         {
             double bonus = enemy.GetSkill(SkillSlot.E)?.GetState("magic_bonus") ?? 0;
-            burn = EvaluateHits(session, enemy, me, new[] { Hit.Magic((int)Math.Round(5 + bonus)) });
+            burn = EvaluateHits(session, enemy, me, new[] { Hit.Magic((int)Math.Round(5 + bonus)) }, ignoreDefenderEquipment);
         }
 
         var total = EvalResult.Add(burst, burn);
@@ -131,9 +137,14 @@ public static class AiLethality
 
         double magic = total.Magical + total.True;
         double physical = total.Physical;
-        bool magicDominant = magic + physical > 0.01
-            ? magic >= physical
-            : enemyProfile?.Magical >= enemyProfile?.Physical;
+        bool profileMagicDominant = enemyProfile is not null
+            ? enemyProfile.Magical >= enemyProfile.Physical
+            : true;
+        // 装备排序模式（ignoreDefenderEquipment）按敌方英雄伤害画像判定物理/魔法体系：
+        // 不受我方换装（护甲/魔抗）影响，避免 MagicDominant 随穿脱翻转形成换装振荡。
+        bool magicDominant = ignoreDefenderEquipment
+            ? profileMagicDominant
+            : (magic + physical > 0.01 ? magic >= physical : profileMagicDominant);
         bool highMr = StatsResolver.MagicDefense(session, enemy) >= 3;
 
         string threatName = enemy.Hero.Name;
@@ -172,7 +183,8 @@ public static class AiLethality
 
     /// <summary>估算进攻方本回合能打出的最高伤害（一手行动；狂怒/暴怒/剑舞等连击按多段结算）。</summary>
     private static EvalResult EstimateBurst(
-        BattleSession session, Combatant enemy, Combatant me, int round, int heroTime, out double killChance)
+        BattleSession session, Combatant enemy, Combatant me, int round, int heroTime, out double killChance,
+        bool ignoreDefenderEquipment = false)
     {
         killChance = 0;
         if (enemy.IsDead || me.IsDead) return EvalResultZero;
@@ -199,14 +211,14 @@ public static class AiLethality
         {
             var hits = new List<Hit>
             {
-                Hit.Physical(PhysicalRaw(session, enemy, me), basic: true),
+                Hit.Physical(PhysicalRaw(session, enemy, me, ignoreDefenderEquipment: ignoreDefenderEquipment), basic: true),
             };
             if (enemy.Hero.Id == 11 && enemy.Buffs.Has("light_sword"))
             {
                 bool crystal1 = enemy.CrystalActive && enemy.CrystalBranch == 1;
                 hits.Add(Hit.Magic(crystal1 ? 9 : 6));
             }
-            Consider(EvaluateHits(session, enemy, me, hits));
+            Consider(EvaluateHits(session, enemy, me, hits, ignoreDefenderEquipment));
         }
 
         if (!canAct)
@@ -225,12 +237,12 @@ public static class AiLethality
                     double chance = crystal2 ? 1.0 : (Digit(me.Stats.Hp) + 1) / 10.0;
                     bool burnActive = me.State.GetValueOrDefault("burn_stacks") > 0;
                     if (!burnActive)
-                        Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic((int)Math.Round(5 + bonus)) }), chance);
+                        Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic((int)Math.Round(5 + bonus)) }, ignoreDefenderEquipment), chance);
                 }
                 if (canCast && Has(SkillSlot.W) && mp >= Cost(SkillSlot.W) && !me.Buffs.Has("hourglass"))
                 {
                     double chance = (SkillHelpers.ActionPowerDigit(StatsResolver.ActionPower(session, enemy)) + 1) / 10.0;
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic((int)(10 + bonus)) }), chance);
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic((int)(10 + bonus)) }, ignoreDefenderEquipment), chance);
                 }
                 break;
             }
@@ -241,7 +253,7 @@ public static class AiLethality
                 {
                     double chance = (enemy.GetSkill(SkillSlot.E)?.GetState("kill_chance", 10) ?? 10) / 100.0;
                     killChance = Math.Clamp(chance, 0, 1);
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.True(me.Stats.Hp) }), killChance);
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.True(me.Stats.Hp) }, ignoreDefenderEquipment), killChance);
                 }
                 break;
             }
@@ -249,7 +261,7 @@ public static class AiLethality
             case 3: // 杨圣诺：新星冲刺（魔法伤害 + 下回合偷甲）
             {
                 if (canCast && Has(SkillSlot.Q) && mp >= Cost(SkillSlot.Q))
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(7) }));
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(7) }, ignoreDefenderEquipment));
                 break;
             }
 
@@ -257,15 +269,17 @@ public static class AiLethality
             {
                 if (canCast && Has(SkillSlot.Q) && mp >= Cost(SkillSlot.Q))
                 {
-                    double raw = PhysicalRaw(session, enemy, me, extraAtk: 4);
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Physical(raw, basic: true) }));
+                    double raw = PhysicalRaw(session, enemy, me, extraAtk: 4, ignoreDefenderEquipment: ignoreDefenderEquipment);
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Physical(raw, basic: true) }, ignoreDefenderEquipment));
                 }
                 if (canCast && Has(SkillSlot.E) && mp >= Cost(SkillSlot.E) && heroTime >= 2 && enemy.Stats.Hp > 7)
                 {
                     double atk = StatsResolver.Attack(session, enemy);
-                    double reducedDef = Math.Round(StatsResolver.Defense(session, me) * (1 - StatsResolver.ArmorPenetration(session, enemy)));
+                    double myDef = StatsResolver.Defense(session, me);
+                    if (ignoreDefenderEquipment) myDef -= me.Equipment.StatBonuses.Def;
+                    double reducedDef = Math.Round(myDef * (1 - StatsResolver.ArmorPenetration(session, enemy)));
                     int raw = Math.Max(0, (int)Math.Round(3 * (atk - reducedDef) - reducedDef));
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Physical(raw) }));
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Physical(raw) }, ignoreDefenderEquipment));
                 }
                 break;
             }
@@ -275,13 +289,13 @@ public static class AiLethality
                 if (canCast && Has(SkillSlot.Q) && mp >= Cost(SkillSlot.Q))
                 {
                     int baseDamage = (int)Math.Round(StatsResolver.Attack(session, enemy));
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(baseDamage) }));
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(baseDamage) }, ignoreDefenderEquipment));
                 }
                 if (canCast && Has(SkillSlot.E) && mp >= Cost(SkillSlot.E))
                 {
                     int lost = Math.Max(0, me.Stats.MaxHp - me.Stats.Hp);
                     int baseDamage = (int)Math.Round(0.8 * lost);
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(baseDamage) }));
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(baseDamage) }, ignoreDefenderEquipment));
                 }
                 break;
             }
@@ -289,21 +303,21 @@ public static class AiLethality
             case 6: // 郈与却：星月奇迹（结晶2 14 伤）/ 云霄之巅
             {
                 if (canCast && Has(SkillSlot.E) && mp >= Cost(SkillSlot.E))
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(crystal2 ? 14 : 8) }));
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(crystal2 ? 14 : 8) }, ignoreDefenderEquipment));
                 if (canCast && Has(SkillSlot.R) && mp >= Cost(SkillSlot.R))
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(10) }));
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(10) }, ignoreDefenderEquipment));
                 break;
             }
 
             case 7: // 谢悠涵：天圆地方（10 魔伤）/ 洁净之灵（双数回合真实伤害）
             {
                 if (canCast && Has(SkillSlot.W) && mp >= Cost(SkillSlot.W))
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(10) }));
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(10) }, ignoreDefenderEquipment));
                 if (canCast && Has(SkillSlot.Q) && round % 2 == 0)
                 {
                     int purity = (int)(enemy.GetSkill(SkillSlot.Q)?.GetState("purity") ?? 0);
                     if (purity >= 1 && mp >= purity)
-                        Consider(EvaluateHits(session, enemy, me, new[] { Hit.True(purity) }));
+                        Consider(EvaluateHits(session, enemy, me, new[] { Hit.True(purity) }, ignoreDefenderEquipment));
                 }
                 break;
             }
@@ -314,12 +328,12 @@ public static class AiLethality
                 {
                     double bonus = enemy.GetSkill(SkillSlot.Q)?.GetState("bonus") ?? 0;
                     int tide = enemy.Buffs.Has("tide_choice_q") ? 4 : 0;
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic((int)(4 + bonus + tide)) }));
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic((int)(4 + bonus + tide)) }, ignoreDefenderEquipment));
                 }
                 if (canCast && Has(SkillSlot.E) && mp >= Cost(SkillSlot.E) && heroTime >= 3)
                 {
                     double bonus2 = enemy.GetSkill(SkillSlot.E)?.GetState("bonus2") ?? 0;
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic((int)(8 + bonus2)) }), 1.0 / 3.0);
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic((int)(8 + bonus2)) }, ignoreDefenderEquipment), 1.0 / 3.0);
                 }
                 break;
             }
@@ -328,7 +342,7 @@ public static class AiLethality
             {
                 bool meteorAllowed = round % 2 == 1 || isCrystal1 == true;
                 if (meteorAllowed && canCast && Has(SkillSlot.W) && mp >= Cost(SkillSlot.W))
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(crystal2 ? 20 : 12) }));
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Magic(crystal2 ? 20 : 12) }, ignoreDefenderEquipment));
                 break;
             }
 
@@ -336,19 +350,20 @@ public static class AiLethality
             {
                 if (canCast && Has(SkillSlot.Q) && mp >= Cost(SkillSlot.Q))
                 {
-                    double raw = PhysicalRaw(session, enemy, me);
+                    double raw = PhysicalRaw(session, enemy, me, ignoreDefenderEquipment: ignoreDefenderEquipment);
                     Consider(EvaluateHits(session, enemy, me, new[]
                     {
                         Hit.Physical(raw, basic: true),
                         Hit.Physical(raw, basic: true, half: true),
-                    }));
+                    }, ignoreDefenderEquipment));
                 }
                 if (canCast && Has(SkillSlot.W) && mp >= Cost(SkillSlot.W))
                 {
                     double armorPen = StatsResolver.ArmorPenetration(session, enemy);
                     double def = StatsResolver.Defense(session, me);
+                    if (ignoreDefenderEquipment) def -= me.Equipment.StatBonuses.Def;
                     double raw = Math.Max(0, Math.Round(me.Stats.MaxHp * 0.45 - (1 - armorPen) * def));
-                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Physical(raw) }));
+                    Consider(EvaluateHits(session, enemy, me, new[] { Hit.Physical(raw) }, ignoreDefenderEquipment));
                 }
                 break;
             }
@@ -363,7 +378,7 @@ public static class AiLethality
         return best;
     }
 
-    private static EvalResult EvaluateHits(BattleSession session, Combatant attacker, Combatant defender, IReadOnlyList<Hit> hits)
+    private static EvalResult EvaluateHits(BattleSession session, Combatant attacker, Combatant defender, IReadOnlyList<Hit> hits, bool ignoreDefenderEquipment = false)
     {
         int guards = (int)(defender.GetSkill(SkillSlot.R)?.GetState("guards") ?? 0);
         bool hourglass = defender.Buffs.Has("hourglass");
@@ -391,7 +406,7 @@ public static class AiLethality
                 }
                 else
                 {
-                    if (defender.Equipment.IsWorn(22)) d = Math.Round(d * 0.75);
+                    if (!ignoreDefenderEquipment && defender.Equipment.IsWorn(22)) d = Math.Round(d * 0.75);
                     if (defender.Buffs.Has("love_flower_user")) d = Math.Round(d * 0.2);
                     d = Math.Round(d * (1 - StatsResolver.PhysicalDamageReduction(session, defender)));
                     if (hit.SwordDanceHalf) d = Math.Round(d * 0.5);
@@ -404,11 +419,11 @@ public static class AiLethality
                 }
                 if (hourglass) d = 0;
                 physical += d;
-                TriggerPassives(session, attacker, defender, hit, hitFactor, hourglass, ref magical);
+                TriggerPassives(session, attacker, defender, hit, hitFactor, hourglass, ref magical, ignoreDefenderEquipment);
             }
             else if (hit.MagicBase > 0)
             {
-                double d = DamageCalculator.ComputeMagicDamage(session, attacker, defender, hit.MagicBase);
+                double d = MagicAfterResist(session, attacker, defender, hit.MagicBase, ignoreDefenderEquipment);
                 if (!hit.EquipmentPassive && d > 0 && guards > 0)
                 {
                     guards--;
@@ -416,7 +431,7 @@ public static class AiLethality
                 }
                 if (hourglass) d = 0;
                 magical += d;
-                TriggerPassives(session, attacker, defender, hit, 1.0, hourglass, ref magical);
+                TriggerPassives(session, attacker, defender, hit, 1.0, hourglass, ref magical, ignoreDefenderEquipment);
             }
             else if (hit.TrueDamage > 0)
             {
@@ -428,7 +443,8 @@ public static class AiLethality
     }
 
     private static void TriggerPassives(
-        BattleSession session, Combatant attacker, Combatant defender, Hit hit, double hitFactor, bool hourglass, ref double magical)
+        BattleSession session, Combatant attacker, Combatant defender, Hit hit, double hitFactor, bool hourglass, ref double magical,
+        bool ignoreDefenderEquipment = false)
     {
         if (hit.EquipmentPassive || !hit.TriggerPassive || hourglass) return;
 
@@ -436,20 +452,33 @@ public static class AiLethality
         if (attacker.Equipment.IsWorn(27))
         {
             double baseDmg = Math.Round(defender.Stats.MaxHp * 0.14);
-            magical += hitFactor * DamageCalculator.ComputeMagicDamage(session, attacker, defender, (int)baseDmg);
+            magical += hitFactor * MagicAfterResist(session, attacker, defender, (int)baseDmg, ignoreDefenderEquipment);
         }
         // 紫月神杖：当回合结束阶段追加一次 4 点魔法伤害（装备被动）
         if (attacker.Equipment.IsWorn(13))
         {
-            magical += hitFactor * DamageCalculator.ComputeMagicDamage(session, attacker, defender, 4);
+            magical += hitFactor * MagicAfterResist(session, attacker, defender, 4, ignoreDefenderEquipment);
         }
     }
 
+    /// <summary>魔法伤害结算（可忽略受击方装备魔抗，保证装备排序评估不受自身已穿防装反馈影响）。</summary>
+    private static double MagicAfterResist(BattleSession session, Combatant attacker, Combatant defender, int baseDamage, bool ignoreDefenderEquipment)
+    {
+        if (!ignoreDefenderEquipment)
+            return DamageCalculator.ComputeMagicDamage(session, attacker, defender, baseDamage);
+
+        double magicPen = StatsResolver.MagicPenetration(session, attacker);
+        double magicDef = StatsResolver.MagicDefense(session, defender) - defender.Equipment.StatBonuses.Adf;
+        return Math.Max(0, Math.Round(baseDamage - Math.Round((1 - magicPen) * magicDef)));
+    }
+
     /// <summary>普攻原始伤害（攻击力 − 折后护甲；未计闪避/减伤；含鹰角弓/临时攻击加成）。</summary>
-    private static double PhysicalRaw(BattleSession session, Combatant attacker, Combatant defender, int extraAtk = 0)
+    private static double PhysicalRaw(BattleSession session, Combatant attacker, Combatant defender, int extraAtk = 0, bool ignoreDefenderEquipment = false)
     {
         double atk = StatsResolver.Attack(session, attacker) + extraAtk;
-        double def = Math.Round(StatsResolver.Defense(session, defender) * (1 - StatsResolver.ArmorPenetration(session, attacker)));
+        double myDef = StatsResolver.Defense(session, defender);
+        if (ignoreDefenderEquipment) myDef -= defender.Equipment.StatBonuses.Def;
+        double def = Math.Round(myDef * (1 - StatsResolver.ArmorPenetration(session, attacker)));
         double d = Math.Max(0, Math.Round(atk - def));
         if (attacker.Equipment.IsWorn(16)) d = Math.Round(d * 1.42);
         return d;

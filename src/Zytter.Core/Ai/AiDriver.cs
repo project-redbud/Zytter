@@ -23,6 +23,13 @@ public sealed class AiDriver
     /// <summary>(房间, 方) → 已购物的 NextRound（每方每个商店回合只购物一次，同一驱动可同时托管/对战双方）。</summary>
     private readonly ConcurrentDictionary<(Guid RoomId, BattleSide Side), int> _shoppedRound = new();
 
+    /// <summary>
+    /// 自动换装护栏：(房间, 方, 回合, 英雄实例) → 本回合已执行的装备变更次数。
+    /// 单回合最多 2 次（两个槽位）；即使未来装备评估再出现状态反馈，也不会退化成每 tick 无限互穿。
+    /// </summary>
+    private readonly ConcurrentDictionary<(Guid RoomId, BattleSide Side, int Round, int CombatantId), int> _equipChanges = new();
+    private const int MaxEquipChangesPerRound = 2;
+
     /// <summary>每个禁选会话本局 AI 选定的体系策略（会话结束自动回收）。</summary>
     private sealed class DraftPlanState
     {
@@ -126,7 +133,7 @@ public sealed class AiDriver
                 break;
 
             case BattlePhase.Action:
-                HandleEquip(session, aiSide);
+                HandleEquip(session, aiSide, roomId);
                 HandleAction(session, aiSide);
                 break;
 
@@ -152,13 +159,21 @@ public sealed class AiDriver
     }
 
     /// <summary>行动阶段尝试穿戴最佳装备（必要时替换较弱的一件；穿戴后装备离开道具盒，天然幂等）。</summary>
-    private static void HandleEquip(BattleSession session, BattleSide aiSide)
+    private void HandleEquip(BattleSession session, BattleSide aiSide, Guid roomId)
     {
+        var combatant = session.Player(aiSide).Current;
+        if (combatant is null || combatant.IsDead) return;
+
+        var key = (roomId, aiSide, session.Round, combatant.Id);
+        if (_equipChanges.TryGetValue(key, out int changes) && changes >= MaxEquipChangesPerRound)
+            return;
+
         if (AiBrain.ChooseEquip(session, aiSide) is not EquipDecision decision) return;
 
         try
         {
             session.Execute(new EquipCommand(aiSide, decision.Slot, decision.ItemId));
+            _equipChanges[key] = changes + 1;
         }
         catch (RuleViolationException) { /* 槽位/物品变化时忽略 */ }
     }
@@ -230,5 +245,8 @@ public sealed class AiDriver
     {
         _shoppedRound.TryRemove((roomId, BattleSide.A), out _);
         _shoppedRound.TryRemove((roomId, BattleSide.B), out _);
+        foreach (var key in _equipChanges.Keys)
+            if (key.RoomId == roomId)
+                _equipChanges.TryRemove(key, out _);
     }
 }
