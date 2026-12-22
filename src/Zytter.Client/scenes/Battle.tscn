@@ -735,6 +735,56 @@ layout_mode = 2
 size_flags_horizontal = 3
 text = "取消"
 
+[node name="RevivePanel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 20
+layout_mode = 1
+anchors_preset = 8
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -270.0
+offset_top = 0.0
+offset_right = 270.0
+offset_bottom = 0.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="ReviveBox" type="VBoxContainer" parent="RevivePanel"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ReviveLabel" type="Label" parent="RevivePanel/ReviveBox"]
+unique_name_in_owner = true
+layout_mode = 2
+text = "检测到控制状态：是否使用复苏类道具？"
+horizontal_alignment = 1
+autowrap_mode = 2
+
+[node name="ReviveButtons" type="HBoxContainer" parent="RevivePanel/ReviveBox"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ReviveUse" type="Button" parent="RevivePanel/ReviveBox/ReviveButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "复苏胶囊"
+
+[node name="RevivePlus" type="Button" parent="RevivePanel/ReviveBox/ReviveButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "高级复苏胶囊"
+
+[node name="ReviveCancel" type="Button" parent="RevivePanel/ReviveBox/ReviveButtons"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+text = "取消"
+
 [node name="ReconnectOverlay" type="Control" parent="."]
 unique_name_in_owner = true
 visible = false

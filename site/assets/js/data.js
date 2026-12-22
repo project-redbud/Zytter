@@ -490,7 +490,7 @@ window.ZYTTER_DATA = {
       "gold": 3,
       "kind": "consumable",
       "effect": "round_extend",
-      "describe": "总回合数+5（不放入道具盒，商店回合中即买即用，每次限购1次）。",
+      "describe": "总回合数+5（不放入道具盒，商店回合中即买即用，每局限购1次）。",
       "stats": {},
       "slot": "消耗品",
       "icon": "assets/img/items/ys.jpg"
@@ -501,7 +501,7 @@ window.ZYTTER_DATA = {
       "gold": 1,
       "kind": "consumable",
       "effect": "potion_small",
-      "describe": "回复2点生命值（不放入道具盒，商店回合中即买即用，每次限购3次）。",
+      "describe": "回复2点生命值（不放入道具盒，商店回合中即买即用，每局限购3次）。",
       "stats": {},
       "slot": "消耗品",
       "icon": "assets/img/items/hp1.jpg"
@@ -534,7 +534,7 @@ window.ZYTTER_DATA = {
       "gold": 3,
       "kind": "consumable",
       "effect": "revive",
-      "describe": "复苏类道具：解除不良效果。回合开始前可用。",
+      "describe": "复苏类道具：解除全部不良效果（烈日之箭灼烧、新星冲刺被偷护甲、强力剥削减甲、冰雪十字/天圆地方/裂缝/风之结界控制、予恋之花普攻限制、神谕的规则），并在下一回合内免受【完全行动不能】、【行动受限】、【战斗不能】的控制。回合开始前可用。",
       "stats": {},
       "slot": "消耗品",
       "icon": "assets/img/items/fs1.jpg"
@@ -545,7 +545,7 @@ window.ZYTTER_DATA = {
       "gold": 5,
       "kind": "consumable",
       "effect": "revive_plus",
-      "describe": "复苏类道具：回复5点生命值并解除不良效果。回合开始前可用。",
+      "describe": "复苏类道具：回复5点生命值并解除全部不良效果（烈日之箭灼烧、新星冲刺被偷护甲、强力剥削减甲、冰雪十字/天圆地方/裂缝/风之结界控制、予恋之花普攻限制、神谕的规则），并在下一回合内免受【完全行动不能】、【行动受限】、【战斗不能】的控制。回合开始前可用。",
       "stats": {},
       "slot": "消耗品",
       "icon": "assets/img/items/fs2.jpg"
@@ -831,12 +831,12 @@ window.ZYTTER_DATA = {
     {
       "id": "star_rush_steal",
       "name": "新星冲刺",
-      "desc": "该英雄已经窃取了对方的物理护甲。"
+      "desc": "该英雄窃取了对方的物理护甲（仅下个回合生效）。"
     },
     {
       "id": "star_rush_stolen",
       "name": "新星冲刺",
-      "desc": "该英雄已经被对方窃取了物理护甲。"
+      "desc": "该英雄的物理护甲被对方窃取（仅下个回合生效）。"
     },
     {
       "id": "star_fall",
@@ -981,7 +981,7 @@ window.ZYTTER_DATA = {
     {
       "id": "revival",
       "name": "复苏",
-      "desc": "该英雄将不会受到任何强控制效果的影响。"
+      "desc": "下一回合内免受【完全行动不能】、【行动受限】、【战斗不能】的控制（无法抵挡【魔王怒】）。"
     },
     {
       "id": "mp_filler_iii",

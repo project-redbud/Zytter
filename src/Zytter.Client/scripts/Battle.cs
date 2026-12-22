@@ -156,6 +156,7 @@ public partial class Battle : Control
 
     // 二次确认（放弃/投降）
     private PanelContainer _confirmPanel = null!;
+    private PanelContainer _revivePanel = null!;
     private string _pendingConfirm = "";
 
     // 换人后强制补满（drain 批次末尾）
@@ -244,6 +245,10 @@ public partial class Battle : Control
         _resultExport.Pressed += OnExportLogPressed;
         _luckBanner = GetNode<Label>("%LuckBanner");
         _confirmPanel = GetNode<PanelContainer>("%ConfirmPanel");
+        _revivePanel = GetNode<PanelContainer>("%RevivePanel");
+        GetNode<Button>("%ReviveUse").Pressed += () => SendReviveChoice(0);
+        GetNode<Button>("%RevivePlus").Pressed += () => SendReviveChoice(1);
+        GetNode<Button>("%ReviveCancel").Pressed += () => SendReviveChoice(2);
         _reconnectOverlay = GetNode<Control>("%ReconnectOverlay");
         _reconnectCountdown = GetNode<Label>("%ReconnectCountdown");
         _reconnectRetry = GetNode<Button>("%ReconnectRetry");
@@ -750,6 +755,7 @@ public partial class Battle : Control
                     _pendingAction = null;
                     _phaseRemaining = phase.RemainingSeconds;
                     ApplyAutoPlayUi();
+                    RefreshRevivePrompt();
                     _selection.Text = _autoPlay && _inActionPhase
                         ? "托管中：AI 正在自动行动（点击【托管中】可取消）"
                         : "点击技能/普攻选择本回合行动，再点【确定】提交";
@@ -1070,7 +1076,11 @@ public partial class Battle : Control
             }
             case StatusChangedEvent status:
                 if (live)
+                {
                     _units[status.Side.ToString()].Status = status.Status;
+                    if (status.Side.ToString() == _mySide)
+                        RefreshRevivePrompt();
+                }
                 break;
             case CrystalReadyEvent crystal:
                 if (live && crystal.Side.ToString() == _mySide)
@@ -1162,6 +1172,7 @@ public partial class Battle : Control
                     _autoPlayBtn.Disabled = true;
                     _crystalPanel.Visible = false;
                     _shopPanel.Visible = false;
+                    _revivePanel.Visible = false;
                     OpenSettlement(ended);
                 }
                 break;
@@ -2114,6 +2125,43 @@ public partial class Battle : Control
         {
             _selection.Text = "点击技能/普攻选择本回合行动，再点【确定】提交";
         }
+        if (_autoPlay || _currentPhase != BattlePhase.Prepare)
+            _revivePanel.Visible = false;
+    }
+
+    /// <summary>准备阶段（励兵秣马）询问是否使用复苏类道具解除行动受限/完全行动不能等不良效果。</summary>
+    private void RefreshRevivePrompt()
+    {
+        if (_currentPhase != BattlePhase.Prepare || _autoPlay || Net.Instance.IsBot)
+        {
+            _revivePanel.Visible = false;
+            return;
+        }
+        var status = _units[_mySide].Status;
+        bool locked = status.Has(CombatStatus.Incapacitated) || status.Has(CombatStatus.Limited);
+        bool hasRevive = _box.GetValueOrDefault(5) > 0;
+        bool hasRevivePlus = _box.GetValueOrDefault(6) > 0;
+        if (!locked || (!hasRevive && !hasRevivePlus))
+        {
+            _revivePanel.Visible = false;
+            return;
+        }
+        string reason = status.Has(CombatStatus.Incapacitated) ? "完全行动不能" : "行动受限";
+        GetNode<Label>("%ReviveLabel").Text =
+            $"检测到【{reason}】：是否使用复苏类道具解除全部不良效果，并在下一回合内免受【完全行动不能】【行动受限】【战斗不能】的控制？";
+        var use = GetNode<Button>("%ReviveUse");
+        use.Disabled = !hasRevive;
+        use.Text = hasRevive ? $"复苏胶囊 ×{_box.GetValueOrDefault(5)}" : "复苏胶囊（无）";
+        var plus = GetNode<Button>("%RevivePlus");
+        plus.Disabled = !hasRevivePlus;
+        plus.Text = hasRevivePlus ? $"高级复苏胶囊 ×{_box.GetValueOrDefault(6)}" : "高级复苏胶囊（无）";
+        _revivePanel.Visible = true;
+    }
+
+    private void SendReviveChoice(int choice)
+    {
+        _revivePanel.Visible = false;
+        _ = SendCommand("ReviveChoice", choice);
     }
 
     private async Task SendCommand(string method, params object?[] args)

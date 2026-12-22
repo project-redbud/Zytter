@@ -29,7 +29,7 @@ public static class ItemEffectsInstaller
 
         reg.Register("revive", new SimpleItemEffect((s, ctx) =>
         {
-            s.ClearControlStatus(ctx.User);
+            s.ClearNegativeEffects(ctx.User);
             s.ApplyRevival(ctx.User);
         }));
 
@@ -37,7 +37,7 @@ public static class ItemEffectsInstaller
         {
             ctx.User.Stats.AddHp(5);
             s.Emit(new HealedEvent(s.NextSeq(), ctx.User.Side, ctx.User.Id, 5, "高级复苏胶囊"));
-            s.ClearControlStatus(ctx.User);
+            s.ClearNegativeEffects(ctx.User);
             s.ApplyRevival(ctx.User);
         }));
 

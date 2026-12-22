@@ -340,9 +340,9 @@ public sealed class BattleSession
         Emit(new RoundStartedEvent(NextSeq(), Round, RoundLimit));
         EmitBuffSync();
 
-        // 励兵秣马：任一方行动受限 → 10 秒复苏窗口，否则 3 秒
-        bool anyLimited = PlayerA.Current?.Status.Has(CombatStatus.Limited) == true
-                       || PlayerB.Current?.Status.Has(CombatStatus.Limited) == true;
+        // 励兵秣马：任一方行动受限/完全行动不能（行动阶段无法自救）→ 10 秒复苏询问窗口，否则 3 秒
+        bool anyLimited = PlayerA.Current is { } curA && (curA.Status.Has(CombatStatus.Limited) || curA.Status.Has(CombatStatus.Incapacitated))
+                       || PlayerB.Current is { } curB && (curB.Status.Has(CombatStatus.Limited) || curB.Status.Has(CombatStatus.Incapacitated));
         SetPhase(BattlePhase.Prepare, anyLimited ? Config.PrepareLimitedSeconds : Config.PrepareSeconds);
         // 回合开始（含第一回合）立刻广播权威属性：避免面板/普攻文本沿用旧值直到回合结束
         EmitBothStatsSync();
@@ -1347,6 +1347,10 @@ public sealed class BattleSession
         double rule = combatant.State.GetValueOrDefault("oracle_rule");
         if (rule <= 0) return;
 
+        // 复苏类道具：行动结算时会解除神谕规则（仅在规则生效期间可解除），提交复苏道具本身不视为违反神谕
+        if (action is UseItemAction reviveUse && (reviveUse.ItemId == 5 || reviveUse.ItemId == 6))
+            return;
+
         bool violated = rule switch
         {
             1 => action is not BasicAttackAction,
@@ -1384,8 +1388,8 @@ public sealed class BattleSession
         var def = Catalog.GetItem(itemId);
         bool overtime = NextRound >= Config.InitialRoundLimit;
 
-        // 加时赛不再出售回复类道具
-        if (overtime && new[] { 3, 4, 7, 8, 9 }.Contains(itemId))
+        // 加时赛不再出售回复类道具（含复苏类道具，二者同属回复类）
+        if (overtime && new[] { 3, 4, 5, 6, 7, 8, 9 }.Contains(itemId))
             throw new RuleViolationException("overtime_no_recovery");
 
         switch (itemId)
@@ -1611,13 +1615,13 @@ public sealed class BattleSession
 
         var player = Player(side);
         var combatant = player.Current;
-        if (combatant is null || !combatant.Status.Has(CombatStatus.Limited))
+        if (combatant is null || !HasRevivableAffliction(combatant))
             throw new RuleViolationException("not_limited");
 
         switch (choice)
         {
             case ReviveChoice.Cancel:
-                return; // 保留行动受限，行动阶段自动跳过
+                return; // 保留不良状态，行动阶段按原状态处理（控制自动跳过）
 
             case ReviveChoice.UseRevive:
                 UseReviveItem(side, 5);
@@ -1629,7 +1633,22 @@ public sealed class BattleSession
         }
     }
 
-    /// <summary>使用复苏胶囊（id 5）/高级复苏胶囊（id 6）：解除控制 + 3 回合控制免疫（高级额外 +5 生命）。</summary>
+    /// <summary>
+    /// 当前英雄是否存在复苏类道具可解除的不良效果（控制/施法限制/灼烧/被偷护甲/减甲/神谕等）。
+    /// 供准备阶段询问与 AI 复苏判断使用。
+    /// </summary>
+    public bool HasRevivableAffliction(Combatant combatant)
+    {
+        if (combatant.Status != CombatStatus.None) return true;
+        if (combatant.State.GetValueOrDefault("burn_stacks") > 0) return true;
+        if (combatant.Buffs.Has("exploitation") || combatant.Buffs.Has("star_rush_stolen")) return true;
+        if (combatant.Buffs.Has("oracle") || combatant.State.GetValueOrDefault("oracle_rule") > 0) return true;
+        if (_starRushPendings.Any(p => p.VictimSide == combatant.Side && p.VictimId == combatant.Id)) return true;
+        if (_windBarrierPendings.Any(p => p.VictimSide == combatant.Side)) return true;
+        return false;
+    }
+
+    /// <summary>使用复苏胶囊（id 5）/高级复苏胶囊（id 6）：解除全部可解除不良效果 + 下一回合免控（高级额外 +5 生命）。</summary>
     private void UseReviveItem(BattleSide side, int itemId)
     {
         var player = Player(side);
@@ -1648,37 +1667,108 @@ public sealed class BattleSession
                 Emit(new HealedEvent(NextSeq(), side, combatant.Id, actual, "高级复苏胶囊"));
         }
 
-        ClearControlStatus(combatant);
+        ClearNegativeEffects(combatant);
         ApplyRevival(combatant);
     }
 
-    /// <summary>解除全部控制状态并移除控制类 Buff。</summary>
-    public void ClearControlStatus(Combatant combatant)
+    /// <summary>复苏类道具脏效果清除：解除控制状态与全部可解除不良（旧接口名保留，等价于 ClearNegativeEffects）。</summary>
+    public void ClearControlStatus(Combatant combatant) => ClearNegativeEffects(combatant);
+
+    /// <summary>
+    /// 解除全部可清除不良效果：
+    /// 冰雪十字控制、天圆地方控制、裂缝控制、风之结界控制（含待生效的行动受限）、予恋之花施法限制、
+    /// 强力剥削减甲、烈日之箭灼烧、新星冲刺被偷护甲（归还并取消待生效偷取）、仍生效中的神谕规则。
+    /// 已违反神谕永久损失的护甲不返还；已阵亡/换下的原施法者不扣新英雄。
+    /// </summary>
+    public void ClearNegativeEffects(Combatant combatant)
     {
-        combatant.Status = CombatStatus.None;
-        foreach (var buffId in new[] { "wind_barrier_stun", "wind_barrier_lim", "ice_cross", "round_square", "rift", "love_flower_enemy", "oracle" })
+        var side = combatant.Side;
+
+        // 1. 控制类 Buff 与状态位（先移除 Buff 触发 Removed 钩子维护状态位，再整体清空状态）
+        foreach (var buffId in new[]
+                 {
+                     "wind_barrier_stun", "wind_barrier_lim", "ice_cross", "round_square", "rift",
+                     "love_flower_enemy",
+                 })
         {
-            if (combatant.Buffs.Remove(buffId))
-                Emit(new BuffRemovedEvent(NextSeq(), combatant.Side, combatant.Id, buffId, Catalog.GetBuff(buffId).Name));
+            RemoveBuff(combatant, buffId);
         }
+        combatant.Status = CombatStatus.None;
+        combatant.State.Remove("control_until_rend");
         combatant.State.Remove("limited_until_rend");
-        Emit(new StatusChangedEvent(NextSeq(), combatant.Side, combatant.Id, combatant.Status));
+        Emit(new StatusChangedEvent(NextSeq(), side, combatant.Id, combatant.Status));
+
+        // 风之结界待生效的追加行动受限：取消，避免清除后下回合仍被挂上
+        foreach (var pending in _windBarrierPendings.Where(p => p.VictimSide == side).ToList())
+        {
+            _windBarrierPendings.Remove(pending);
+            var barrierCaster = Opponent(side).Current;
+            barrierCaster?.GetSkill(SkillSlot.W)?.SetState("pending", 0);
+        }
+
+        // 2. 烈日之箭灼烧
+        combatant.State.Remove("burn_stacks");
+        combatant.State.Remove("burn_caster");
+        RemoveBuff(combatant, "burn");
+
+        // 3. 强力剥削减甲
+        RemoveBuff(combatant, "exploitation");
+
+        // 4. 新星冲刺被偷护甲：归还（施法者若仍在场扣回），并取消尚未生效的偷取
+        ReleaseStarRushForVictim(combatant);
+
+        // 5. 神谕规则：仅解除仍在生效的规则；已违规扣除的护甲是永久损失，不返还
+        double oracleRule = combatant.State.GetValueOrDefault("oracle_rule");
+        bool hadOracle = RemoveBuff(combatant, "oracle");
+        combatant.State.Remove("oracle_rule");
+        if (hadOracle || oracleRule > 0)
+            EmitSkillInfo(side, "oracle", 0);
     }
 
-    /// <summary>施加 3 回合复苏（控制免疫）。</summary>
+    /// <summary>归还被新星冲刺窃取的护甲并取消相关待生效偷取（复苏解除）。</summary>
+    private void ReleaseStarRushForVictim(Combatant victim)
+    {
+        foreach (var pending in _starRushPendings
+                     .Where(p => p.VictimSide == victim.Side && p.VictimId == victim.Id)
+                     .ToList())
+        {
+            _starRushPendings.Remove(pending);
+            if (pending.Stolen <= 0) continue;
+
+            var caster = Player(pending.CasterSide).Current;
+            bool casterSame = caster is not null && caster.Id == pending.CasterId && !caster.IsDead;
+            if (casterSame)
+            {
+                caster!.Stats.AddDefense(-pending.Stolen);
+                RemoveBuff(caster, "star_rush_steal");
+            }
+            victim.Stats.AddDefense(pending.Stolen);
+            RemoveBuff(victim, "star_rush_stolen");
+        }
+    }
+
+    /// <summary>
+    /// 施加复苏免控保护（下一回合内）：准备阶段使用覆盖即将开始的整个回合（1）；
+    /// 行动/结算阶段使用覆盖当前余下 + 下一回合（2）。仅抵挡完全行动不能/行动受限/战斗不能。
+    /// </summary>
     public void ApplyRevival(Combatant combatant)
     {
-        ApplyBuff(combatant, Catalog.GetBuff("revival"), 1, 3, BuffApplyMode.Refresh);
+        int rounds = Phase == BattlePhase.Prepare ? 1 : 2;
+        ApplyBuff(combatant, Catalog.GetBuff("revival"), 1, rounds, BuffApplyMode.Refresh);
     }
 
     /// <summary>
     /// 尝试对目标施加强控制（完全行动不能/行动受限/战斗不能/施法不能）。
-    /// 夜宴之声（消耗 1 次）与复苏（3 回合免疫）可抵挡；完全行动不能/行动受限/战斗不能会打断时光沙漏（0.8 倍释放）。
+    /// 复苏（下一回合免控）只抵挡完全行动不能/行动受限/战斗不能；夜宴之声（消耗 1 次）抵挡任意控制。
+    /// 被抵挡时不打断时光沙漏（不破碎）；真正施加完全行动不能/行动受限/战斗不能会打断时光沙漏（0.8 倍释放）。
     /// 返回是否真正施加（被抵挡时返回 false，调用方据此决定是否挂控制类展示 Buff）。
     /// </summary>
     public bool TryApplyControl(Combatant victim, CombatStatus control, string sourceName)
     {
-        if (victim.Buffs.Has("revival"))
+        bool revivalGuarded = control.Has(CombatStatus.Incapacitated)
+                           || control.Has(CombatStatus.Limited)
+                           || control.Has(CombatStatus.Pacified);
+        if (revivalGuarded && victim.Buffs.Has("revival"))
         {
             int rounds = victim.Buffs.Get("revival")?.RemainingRounds ?? 0;
             Emit(new ControlBlockedEvent(NextSeq(), victim.Side, sourceName, control, "复苏", rounds));
