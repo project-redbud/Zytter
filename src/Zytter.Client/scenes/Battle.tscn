@@ -759,7 +759,7 @@ theme_override_constants/separation = 10
 [node name="ReviveLabel" type="Label" parent="RevivePanel/ReviveBox"]
 unique_name_in_owner = true
 layout_mode = 2
-text = "检测到控制状态：是否使用复苏类道具？"
+text = "检测到【行动受限】：是否使用复苏类道具？"
 horizontal_alignment = 1
 autowrap_mode = 2
 

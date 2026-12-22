@@ -174,7 +174,7 @@ public class ReviveEnhancementTests
     // ==================== 下一回合免控保护 ====================
 
     [Fact]
-    public void RevivalGuardsOnlyIncapacitatedLimitedPacified()
+    public void RevivalGuardsAllFiveControls()
     {
         var session = BattleTestHelper.CreateSession(seed: 8, rosterA: new[] { 4 }, rosterB: new[] { 5 });
         BattleTestHelper.EnterActionPhase(session, 1);
@@ -184,17 +184,14 @@ public class ReviveEnhancementTests
         Assert.False(session.TryApplyControl(a, CombatStatus.Incapacitated, "冰雪十字"));
         Assert.False(session.TryApplyControl(a, CombatStatus.Limited, "风之结界"));
         Assert.False(session.TryApplyControl(a, CombatStatus.Pacified, "天圆地方"));
+        Assert.False(session.TryApplyControl(a, CombatStatus.Disarmed, "攻击限制"));
+        Assert.False(session.TryApplyControl(a, CombatStatus.Silenced, "予恋之花"));
         var blocked = session.Log.OfType<ControlBlockedEvent>().Where(e => e.Side == BattleSide.A).ToList();
-        Assert.Equal(3, blocked.Count);
+        Assert.Equal(5, blocked.Count);
         Assert.All(blocked, e => Assert.Equal("复苏", e.Blocker));
         Assert.All(blocked, e => Assert.True(e.RemainingUses > 0));
         Assert.Equal(CombatStatus.None, a.Status);
-
-        // 施法不能/攻击不能不属于保护范围
-        Assert.True(session.TryApplyControl(a, CombatStatus.Disarmed, "测试"));
-        Assert.True(a.Status.Has(CombatStatus.Disarmed));
-        Assert.True(session.TryApplyControl(a, CombatStatus.Silenced, "测试"));
-        Assert.True(a.Status.Has(CombatStatus.Silenced));
+        Assert.DoesNotContain(session.Log.OfType<ActionSkippedEvent>(), e => e.Side == BattleSide.A);
     }
 
     [Fact]
@@ -306,9 +303,9 @@ public class ReviveEnhancementTests
     }
 
     [Fact]
-    public void PrepareReviveChoiceClearsIncapacitatedLimitedAndUsesOneRoundGuard()
+    public void PrepareReviveChoiceOnlyPromptsLimitedWhenHoldingReviveItem()
     {
-        // 行动受限：回合开始前询问；使用后本回合可正常行动，且免控持续本回合（1 回合）
+        // 1) 行动受限 + 持有复苏道具：准备阶段 10 秒询问，使用后本回合可正常行动且免控 1 回合
         var session = BattleTestHelper.CreateSession(seed: 14, rosterA: new[] { 4 }, rosterB: new[] { 5 });
         var a = session.PlayerA.Current!;
         session.PlayerA.Box.Add(5);
@@ -316,6 +313,7 @@ public class ReviveEnhancementTests
         BattleTestHelper.Tick(session, 20.01);
         Assert.Equal(BattlePhase.Prepare, session.Phase);
         Assert.Equal(1, session.Round);
+        Assert.True(session.PhaseRemainingSeconds > 9.5); // 10 秒询问窗口
 
         session.Execute(new ReviveChoiceCommand(BattleSide.A, ReviveChoice.UseRevive));
         Assert.Equal(CombatStatus.None, a.Status);
@@ -328,17 +326,31 @@ public class ReviveEnhancementTests
         Assert.False(session.HasPendingAction(BattleSide.A)); // 已解除控制，不再被自动放弃
         Assert.False(session.TryApplyControl(a, CombatStatus.Incapacitated, "冰雪十字"));
 
-        // 完全行动不能（冰雪十字等）：同样在准备阶段询问并用复苏解除
-        var s2 = BattleTestHelper.CreateSession(seed: 15, rosterA: new[] { 4 }, rosterB: new[] { 8 });
-        var a2 = s2.PlayerA.Current!;
-        s2.PlayerA.Box.Add(6);
-        Assert.True(s2.TryApplyControl(a2, CombatStatus.Incapacitated, "冰雪十字"));
-        BattleTestHelper.Tick(s2, 20.01);
-        Assert.Equal(BattlePhase.Prepare, s2.Phase);
-        s2.Execute(new ReviveChoiceCommand(BattleSide.A, ReviveChoice.UseRevivePlus));
-        Assert.Equal(CombatStatus.None, a2.Status);
-        Assert.True(a2.Buffs.Has("revival"));
-        Assert.False(s2.HasPendingAction(BattleSide.A));
+        // 2) 行动受限但未持有复苏道具：不开启询问窗口（按普通 3 秒准备）
+        var sNoItem = BattleTestHelper.CreateSession(seed: 15, rosterA: new[] { 4 }, rosterB: new[] { 5 });
+        var aNoItem = sNoItem.PlayerA.Current!;
+        Assert.True(sNoItem.TryApplyControl(aNoItem, CombatStatus.Limited, "风之结界"));
+        BattleTestHelper.Tick(sNoItem, 20.01);
+        Assert.Equal(BattlePhase.Prepare, sNoItem.Phase);
+        Assert.True(sNoItem.PhaseRemainingSeconds <= 3.0);
+
+        // 3) 完全行动不能：即使持有复苏道具也不询问（窗口 3 秒），准备阶段复苏选择被拒绝
+        var sIncap = BattleTestHelper.CreateSession(seed: 16, rosterA: new[] { 4 }, rosterB: new[] { 8 });
+        var aIncap = sIncap.PlayerA.Current!;
+        sIncap.PlayerA.Box.Add(6);
+        Assert.True(sIncap.TryApplyControl(aIncap, CombatStatus.Incapacitated, "冰雪十字"));
+        BattleTestHelper.Tick(sIncap, 20.01);
+        Assert.Equal(BattlePhase.Prepare, sIncap.Phase);
+        Assert.True(sIncap.PhaseRemainingSeconds <= 3.0);
+        var ex = Assert.Throws<RuleViolationException>(() =>
+            sIncap.Execute(new ReviveChoiceCommand(BattleSide.A, ReviveChoice.UseRevivePlus)));
+        Assert.Equal("not_limited", ex.Reason);
+        Assert.Contains(6, sIncap.PlayerA.Box.Items);
+        Assert.Equal(CombatStatus.Incapacitated, aIncap.Status);
+
+        BattleTestHelper.Tick(sIncap, 3.01);
+        Assert.Equal(BattlePhase.Action, sIncap.Phase);
+        Assert.True(sIncap.HasPendingAction(BattleSide.A)); // 完全行动不能仍自动跳过行动
     }
 
     [Fact]
@@ -353,12 +365,12 @@ public class ReviveEnhancementTests
     }
 
     [Fact]
-    public void AiUsesReviveCapsuleWhenIncapacitatedAtPrepare()
+    public void AiUsesReviveCapsuleWhenLimitedAtPrepare()
     {
         var session = BattleTestHelper.CreateSession(seed: 17, rosterA: new[] { 4 }, rosterB: new[] { 8 });
         var a = session.PlayerA.Current!;
         session.PlayerA.Box.Add(5);
-        Assert.True(session.TryApplyControl(a, CombatStatus.Incapacitated, "冰雪十字"));
+        Assert.True(session.TryApplyControl(a, CombatStatus.Limited, "风之结界"));
         BattleTestHelper.Tick(session, 20.01);
         Assert.Equal(BattlePhase.Prepare, session.Phase);
 
@@ -367,6 +379,18 @@ public class ReviveEnhancementTests
         Assert.Equal(CombatStatus.None, a.Status);
         Assert.True(a.Buffs.Has("revival"));
         Assert.False(session.PlayerA.Box.Contains(5));
+
+        // 完全行动不能：AI 不会在准备阶段使用复苏（不支持该询问）
+        var s2 = BattleTestHelper.CreateSession(seed: 18, rosterA: new[] { 4 }, rosterB: new[] { 8 });
+        var a2 = s2.PlayerA.Current!;
+        s2.PlayerA.Box.Add(5);
+        Assert.True(s2.TryApplyControl(a2, CombatStatus.Incapacitated, "冰雪十字"));
+        BattleTestHelper.Tick(s2, 20.01);
+        Assert.Equal(BattlePhase.Prepare, s2.Phase);
+        new AiDriver().TickBattle(s2, BattleSide.A, Guid.NewGuid());
+        Assert.Equal(CombatStatus.Incapacitated, a2.Status);
+        Assert.Contains(5, s2.PlayerA.Box.Items);
+        Assert.False(a2.Buffs.Has("revival"));
     }
 
     // ==================== 商店 / 价格 / 文本 ====================
@@ -430,7 +454,11 @@ public class ReviveEnhancementTests
         Assert.Contains("下一回合内免受", reviveDesc);
         Assert.Contains("解除全部不良效果", reviveDesc);
         Assert.Contains("神谕的规则", reviveDesc);
+        Assert.Contains("施法不能", reviveDesc);
+        Assert.Contains("攻击不能", reviveDesc);
         Assert.Contains("下一回合内免受", catalog.GetItem(6).Describe);
         Assert.Contains("解除全部不良效果", catalog.GetItem(6).Describe);
+        Assert.Contains("施法不能", catalog.GetItem(6).Describe);
+        Assert.Contains("攻击不能", catalog.GetItem(6).Describe);
     }
 }

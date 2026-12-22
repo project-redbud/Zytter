@@ -145,11 +145,11 @@ public sealed class AiDriver
         HandleCrystal(session, aiSide);
     }
 
-    /// <summary>行动受限/完全行动不能（行动阶段无法自救）时使用复苏胶囊解除不良效果并获得下一回合免控。</summary>
+    /// <summary>行动受限时（回合开始前询问）使用复苏胶囊解除不良效果并获得下一回合免控。</summary>
     private static void HandleRevive(BattleSession session, BattleSide aiSide)
     {
         var me = session.Player(aiSide).Current;
-        if (me is null || !(me.Status.Has(CombatStatus.Limited) || me.Status.Has(CombatStatus.Incapacitated))) return;
+        if (me is null || !me.Status.Has(CombatStatus.Limited)) return;
 
         try
         {

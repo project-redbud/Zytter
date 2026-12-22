@@ -65,7 +65,7 @@ public static class RuleViolationText
 
             // ---- 复苏 / 结晶 / 投降 ----
             "not_prepare_phase" => "当前不是励兵秣马阶段，无法使用复苏胶囊",
-            "not_limited" => "当前没有可解除的不良效果，无需使用复苏道具",
+            "not_limited" => "当前没有行动受限状态，无需使用复苏道具",
             "no_crystal_power" => "当前未激活结晶之力",
             "crystal_already_chosen" => "本回合已经选择过结晶之力",
             "invalid_branch" => "无效的结晶之力分支",

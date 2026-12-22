@@ -2129,7 +2129,7 @@ public partial class Battle : Control
             _revivePanel.Visible = false;
     }
 
-    /// <summary>准备阶段（励兵秣马）询问是否使用复苏类道具解除行动受限/完全行动不能等不良效果。</summary>
+    /// <summary>准备阶段（励兵秣马）仅在持有复苏类道具且【行动受限】时询问是否使用复苏类道具（不支持完全行动不能）。</summary>
     private void RefreshRevivePrompt()
     {
         if (_currentPhase != BattlePhase.Prepare || _autoPlay || Net.Instance.IsBot)
@@ -2138,17 +2138,16 @@ public partial class Battle : Control
             return;
         }
         var status = _units[_mySide].Status;
-        bool locked = status.Has(CombatStatus.Incapacitated) || status.Has(CombatStatus.Limited);
+        bool limited = status.Has(CombatStatus.Limited);
         bool hasRevive = _box.GetValueOrDefault(5) > 0;
         bool hasRevivePlus = _box.GetValueOrDefault(6) > 0;
-        if (!locked || (!hasRevive && !hasRevivePlus))
+        if (!limited || (!hasRevive && !hasRevivePlus))
         {
             _revivePanel.Visible = false;
             return;
         }
-        string reason = status.Has(CombatStatus.Incapacitated) ? "完全行动不能" : "行动受限";
         GetNode<Label>("%ReviveLabel").Text =
-            $"检测到【{reason}】：是否使用复苏类道具解除全部不良效果，并在下一回合内免受【完全行动不能】【行动受限】【战斗不能】的控制？";
+            "检测到【行动受限】：是否使用复苏类道具解除全部不良效果，并在下一回合内免受【完全行动不能】【行动受限】【战斗不能】【施法不能】【攻击不能】的控制？";
         var use = GetNode<Button>("%ReviveUse");
         use.Disabled = !hasRevive;
         use.Text = hasRevive ? $"复苏胶囊 ×{_box.GetValueOrDefault(5)}" : "复苏胶囊（无）";

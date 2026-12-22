@@ -340,9 +340,19 @@ public sealed class BattleSession
         Emit(new RoundStartedEvent(NextSeq(), Round, RoundLimit));
         EmitBuffSync();
 
-        // 励兵秣马：任一方行动受限/完全行动不能（行动阶段无法自救）→ 10 秒复苏询问窗口，否则 3 秒
-        bool anyLimited = PlayerA.Current is { } curA && (curA.Status.Has(CombatStatus.Limited) || curA.Status.Has(CombatStatus.Incapacitated))
-                       || PlayerB.Current is { } curB && (curB.Status.Has(CombatStatus.Limited) || curB.Status.Has(CombatStatus.Incapacitated));
+        // 励兵秣马：仅在持有复苏类道具且处于【行动受限】时开启 10 秒复苏询问窗口（不支持完全行动不能），否则 3 秒
+        bool anyLimited = false;
+        foreach (var side in new[] { BattleSide.A, BattleSide.B })
+        {
+            var player = Player(side);
+            var cur = player.Current;
+            if (cur is not null && cur.Status.Has(CombatStatus.Limited)
+                && (player.Box.Contains(5) || player.Box.Contains(6)))
+            {
+                anyLimited = true;
+                break;
+            }
+        }
         SetPhase(BattlePhase.Prepare, anyLimited ? Config.PrepareLimitedSeconds : Config.PrepareSeconds);
         // 回合开始（含第一回合）立刻广播权威属性：避免面板/普攻文本沿用旧值直到回合结束
         EmitBothStatsSync();
@@ -1615,13 +1625,13 @@ public sealed class BattleSession
 
         var player = Player(side);
         var combatant = player.Current;
-        if (combatant is null || !HasRevivableAffliction(combatant))
+        if (combatant is null || !combatant.Status.Has(CombatStatus.Limited))
             throw new RuleViolationException("not_limited");
 
         switch (choice)
         {
             case ReviveChoice.Cancel:
-                return; // 保留不良状态，行动阶段按原状态处理（控制自动跳过）
+                return; // 保留行动受限，行动阶段自动跳过
 
             case ReviveChoice.UseRevive:
                 UseReviveItem(side, 5);
@@ -1631,21 +1641,6 @@ public sealed class BattleSession
                 UseReviveItem(side, 6);
                 break;
         }
-    }
-
-    /// <summary>
-    /// 当前英雄是否存在复苏类道具可解除的不良效果（控制/施法限制/灼烧/被偷护甲/减甲/神谕等）。
-    /// 供准备阶段询问与 AI 复苏判断使用。
-    /// </summary>
-    public bool HasRevivableAffliction(Combatant combatant)
-    {
-        if (combatant.Status != CombatStatus.None) return true;
-        if (combatant.State.GetValueOrDefault("burn_stacks") > 0) return true;
-        if (combatant.Buffs.Has("exploitation") || combatant.Buffs.Has("star_rush_stolen")) return true;
-        if (combatant.Buffs.Has("oracle") || combatant.State.GetValueOrDefault("oracle_rule") > 0) return true;
-        if (_starRushPendings.Any(p => p.VictimSide == combatant.Side && p.VictimId == combatant.Id)) return true;
-        if (_windBarrierPendings.Any(p => p.VictimSide == combatant.Side)) return true;
-        return false;
     }
 
     /// <summary>使用复苏胶囊（id 5）/高级复苏胶囊（id 6）：解除全部可解除不良效果 + 下一回合免控（高级额外 +5 生命）。</summary>
@@ -1749,7 +1744,7 @@ public sealed class BattleSession
 
     /// <summary>
     /// 施加复苏免控保护（下一回合内）：准备阶段使用覆盖即将开始的整个回合（1）；
-    /// 行动/结算阶段使用覆盖当前余下 + 下一回合（2）。仅抵挡完全行动不能/行动受限/战斗不能。
+    /// 行动/结算阶段使用覆盖当前余下 + 下一回合（2）。抵挡完全行动不能/行动受限/战斗不能/施法不能/攻击不能。
     /// </summary>
     public void ApplyRevival(Combatant combatant)
     {
@@ -1758,8 +1753,8 @@ public sealed class BattleSession
     }
 
     /// <summary>
-    /// 尝试对目标施加强控制（完全行动不能/行动受限/战斗不能/施法不能）。
-    /// 复苏（下一回合免控）只抵挡完全行动不能/行动受限/战斗不能；夜宴之声（消耗 1 次）抵挡任意控制。
+    /// 尝试对目标施加强控制（完全行动不能/行动受限/战斗不能/施法不能/攻击不能）。
+    /// 复苏（下一回合免控）抵挡全部五种控制；夜宴之声（消耗 1 次）抵挡任意控制。
     /// 被抵挡时不打断时光沙漏（不破碎）；真正施加完全行动不能/行动受限/战斗不能会打断时光沙漏（0.8 倍释放）。
     /// 返回是否真正施加（被抵挡时返回 false，调用方据此决定是否挂控制类展示 Buff）。
     /// </summary>
@@ -1767,7 +1762,9 @@ public sealed class BattleSession
     {
         bool revivalGuarded = control.Has(CombatStatus.Incapacitated)
                            || control.Has(CombatStatus.Limited)
-                           || control.Has(CombatStatus.Pacified);
+                           || control.Has(CombatStatus.Pacified)
+                           || control.Has(CombatStatus.Disarmed)
+                           || control.Has(CombatStatus.Silenced);
         if (revivalGuarded && victim.Buffs.Has("revival"))
         {
             int rounds = victim.Buffs.Get("revival")?.RemainingRounds ?? 0;
