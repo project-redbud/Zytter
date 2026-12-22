@@ -978,48 +978,34 @@ public sealed class BattleSession
         _ziyuePendings.Add(new ZiyuePending { Side = attacker.Side, AttackerId = attacker.Id, RendsRemaining = 2 });
     }
 
-    /// <summary>掠夺机制：每累计 15 点物理伤害掠夺对方 1 金币，跨 30 一次性掠夺 2 金币。</summary>
+    /// <summary>
+    /// 掠夺机制：每累计 15 点物理伤害掠夺对方 1 金币（按 Config.PlunderDamageStep；一次伤害跨多档可连续掠夺）。
+    /// 只按主动造成物理伤害的一方累计（原版 robd/robh 是两个客户端各自视角，服务器端不能同时触发两次）。
+    /// </summary>
     public void AccumulatePlunder(Combatant attacker, Combatant defender, int physicalDamage)
     {
-        if (physicalDamage <= 0) return;
+        if (physicalDamage <= 0 || attacker.Side == defender.Side) return;
 
         var attackerPlayer = Player(attacker.Side);
         var defenderPlayer = Player(defender.Side);
+        int step = Math.Max(1, Config.PlunderDamageStep);
 
         attackerPlayer.PhysicalDamageDealt += physicalDamage;
         defenderPlayer.PhysicalDamageTaken += physicalDamage;
 
-        if (attackerPlayer.PhysicalDamageDealt > 30)
-        {
-            attackerPlayer.PhysicalDamageDealt -= 30;
-            TransferPlunder(defenderPlayer, attackerPlayer, 2);
-        }
-        else if (attackerPlayer.PhysicalDamageDealt > 15)
-        {
-            attackerPlayer.PhysicalDamageDealt -= 15;
-            TransferPlunder(defenderPlayer, attackerPlayer, 1);
-        }
+        int stolen = (int)(attackerPlayer.PhysicalDamageDealt / step);
+        if (stolen <= 0) return;
 
-        // 被掠夺方（robh 视角）
-        if (defenderPlayer.PhysicalDamageTaken > 30)
-        {
-            defenderPlayer.PhysicalDamageTaken -= 30;
-            TransferPlunder(defenderPlayer, attackerPlayer, 2);
-        }
-        else if (defenderPlayer.PhysicalDamageTaken > 15)
-        {
-            defenderPlayer.PhysicalDamageTaken -= 15;
-            TransferPlunder(defenderPlayer, attackerPlayer, 1);
-        }
+        attackerPlayer.PhysicalDamageDealt -= stolen * step;
+        defenderPlayer.PhysicalDamageTaken = Math.Max(0, defenderPlayer.PhysicalDamageTaken - stolen * step);
+        TransferPlunder(defenderPlayer, attackerPlayer, stolen);
     }
 
     private void TransferPlunder(BattlePlayer from, BattlePlayer to, int amount)
     {
-        // 原版允许金币被掠夺至负数（gold--），如实保留
-        if (from.Wallet.Gold >= amount)
-            from.Wallet.Spend(amount);
-        else
-            from.Wallet.Spend(from.Wallet.Gold);
+        if (amount <= 0) return;
+        // 原版 gold-- 不校验余额：允许被掠夺方金币变为负数（可透支），保证金币守恒且事件数值与钱包一致
+        from.Wallet.ForceSpend(amount);
         to.Wallet.Add(amount);
         Emit(new GoldChangedEvent(NextSeq(), from.Side, from.Wallet.Gold, -amount));
         Emit(new GoldChangedEvent(NextSeq(), to.Side, to.Wallet.Gold, amount));

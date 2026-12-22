@@ -32,5 +32,16 @@ public sealed class Wallet
         Gold -= amount;
     }
 
+    /// <summary>
+    /// 强制扣款（掠夺等允许把金币扣成负数的场景；原版 gold-- 不校验余额）。
+    /// 普通消费仍必须走 <see cref="Spend"/>。
+    /// </summary>
+    public void ForceSpend(int amount)
+    {
+        if (amount < 0)
+            throw new ArgumentOutOfRangeException(nameof(amount));
+        Gold -= amount;
+    }
+
     public bool CanAfford(int amount) => Gold >= amount;
 }

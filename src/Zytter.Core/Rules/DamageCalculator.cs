@@ -389,7 +389,7 @@ public static class DamageCalculator
             if (attacker.Side != defender.Side)
                 session.Player(attacker.Side).TotalDamageDealt += dealt;
             if (type == DamageType.Physical)
-                session.AccumulatePlunder(attacker, defender, dealt);
+                session.AccumulatePlunder(attacker, defender, d); // 按实际结算的物理伤害（含溢出部分，与原版 setrobd(d) 一致）累计掠夺
         }
         session.Player(defender.Side).TotalDamageTaken += dealt;
 

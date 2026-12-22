@@ -235,6 +235,53 @@ public class FeedbackBatchTests
         Assert.DoesNotContain(18, low.PlayerA.Box.Items);
     }
 
+    // ==================== 金币掠夺 ====================
+
+    [Fact]
+    public void PlunderTriggersExactlyOncePerFifteenPhysicalDamage()
+    {
+        var session = BattleTestHelper.CreateSession(seed: 20, rosterA: new[] { 4 }, rosterB: new[] { 5 });
+        var a = session.PlayerA.Current!;
+        var b = session.PlayerB.Current!;
+        session.PlayerB.Wallet.Add(10);
+
+        // 累计 14 点：还不掠夺
+        DamageCalculator.PhysicalSkill(session, a, b, 14, source: "测试物理");
+        Assert.Equal(0, session.PlayerA.Wallet.Gold);
+        Assert.Equal(10, session.PlayerB.Wallet.Gold);
+
+        // 再 1 点累计到 15：恰好掠夺 1 金币（不要求 16，也不会因双计数掠夺 2）
+        DamageCalculator.PhysicalSkill(session, a, b, 1, source: "测试物理");
+        Assert.Equal(1, session.PlayerA.Wallet.Gold);
+        Assert.Equal(9, session.PlayerB.Wallet.Gold);
+        Assert.Equal(0, session.PlayerA.PhysicalDamageDealt);
+        Assert.Equal(0, session.PlayerA.PhysicalDamageTaken);
+
+        // 单次 45 物理伤害（含溢出）→ 立即掠夺 3 金币，余数清零
+        int hpBefore = b.Stats.Hp;
+        DamageCalculator.PhysicalSkill(session, a, b, 45, source: "测试物理");
+        Assert.True(b.Stats.Hp < hpBefore);
+        Assert.Equal(4, session.PlayerA.Wallet.Gold);
+        Assert.Equal(6, session.PlayerB.Wallet.Gold);
+        Assert.Equal(0, session.PlayerA.PhysicalDamageDealt);
+    }
+
+    [Fact]
+    public void PlunderKeepsGoldConservationEvenWhenDefenderHasNoGold()
+    {
+        var session = BattleTestHelper.CreateSession(seed: 21, rosterA: new[] { 4 }, rosterB: new[] { 5 });
+        var a = session.PlayerA.Current!;
+        var b = session.PlayerB.Current!;
+
+        session.AccumulatePlunder(a, b, 15);
+
+        Assert.Equal(1, session.PlayerA.Wallet.Gold);
+        Assert.Equal(-1, session.PlayerB.Wallet.Gold); // 原版 gold-- 允许透支为负
+        var events = session.Log.OfType<GoldChangedEvent>().ToList();
+        Assert.Contains(events, e => e.Side == BattleSide.B && e.Gold == -1 && e.Delta == -1);
+        Assert.Contains(events, e => e.Side == BattleSide.A && e.Gold == 1 && e.Delta == 1);
+    }
+
     private static void SetGold(BattlePlayer player, int target)
     {
         int diff = target - player.Wallet.Gold;
