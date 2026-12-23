@@ -87,7 +87,7 @@ app.MapGet("/info", async (IDbContextFactory<AppDbContext> factory) =>
     return Results.Ok(new
     {
         Name = "红芽计划 · 学园激斗事件簿",
-        Version = "2.0-remake",
+        Version = "2.0",
         HomeTitle = site.HomeTitle,
         BoardTitle = site.BoardTitle,
         SeasonName = site.SeasonName,

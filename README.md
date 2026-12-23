@@ -3,6 +3,8 @@
 > **《学园激斗事件簿》**（英文名 Zytter）是基于《黑之洗礼》世界观的一对一回合制对战游戏。
 > 原版由 **Team Zy** 开发、2019 年 12 月发布，后续由 **叶子（yeziuku）** 维护，2021 年 9 月停止维护并闭源，最终公开版本为 **v2.0beta（20210702）**。
 >
+> 当前重制版版本：**2.0 正式版**（2026-12-23 定版）· 版本公告与历史版本记录见 [zytter.redbud.fun/changelog.html](https://zytter.redbud.fun/changelog.html)。
+>
 > 本项目由原版开发成员兼后续维护者**叶子**主持重制：**Godot 4.8 (C#) 客户端 + ASP.NET Core 10 SignalR 权威服务器 + SQLite/EF Core 10**，保留原版全部玩法规则（英雄、技能、Buff、商店、匹配、回合战斗、排行榜）。《学园激斗事件簿》现已列入[红芽计划（Project Redbud）](https://zytter.redbud.fun)，官方网站与图鉴攻略见 [zytter.redbud.fun](https://zytter.redbud.fun)。
 
 ## 游戏规则

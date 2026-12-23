@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>版本公告与历史版本记录 · 学园激斗事件簿 · Zytter</title>
+  <meta name="description" content="学园激斗事件簿（Zytter）2.0 正式版发布公告：对照红芽百科《历史版本更新日志》的版本收录说明、2.0 新增与改进、重制版版本记录，以及原版 v1.1c 至 v2.0 历史版本日志。">
+  <meta name="theme-color" content="#fff7fa">
+  <link rel="canonical" href="https://zytter.redbud.fun/changelog.html">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="学园激斗事件簿 · Zytter">
+  <meta property="og:title" content="Zytter 2.0 正式版 · 版本公告与历史版本记录">
+  <meta property="og:description" content="2.0 正式定版公告：原版历史更新日志对照、重制版 2.0 新增内容与完整历史版本记录。">
+  <meta property="og:url" content="https://zytter.redbud.fun/changelog.html">
+  <meta property="og:image" content="https://zytter.redbud.fun/assets/img/ui/main.jpg">
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body class="cl-body">
+  <a class="skip-link" href="#main">跳到主要内容</a>
+
+  <header class="site-header" id="top">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="学园激斗事件簿 首页">
+        <img class="brand-logo" src="assets/img/ui/logo.png" width="44" height="44" alt="">
+        <span class="brand-text">
+          <strong>学园激斗事件簿</strong>
+          <small>Zytter · Project Redbud</small>
+        </span>
+      </a>
+      <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="siteNav" aria-label="展开导航菜单">
+        <span></span><span></span><span></span>
+      </button>
+      <nav class="site-nav" id="siteNav" aria-label="主导航">
+        <a href="index.html#play">玩法指南</a>
+        <a href="index.html#heroes">英雄图鉴</a>
+        <a href="index.html#items">商店物品</a>
+        <a href="index.html#ranked">赛季天梯</a>
+        <a href="changelog.html" aria-current="page">版本公告</a>
+        <a class="nav-cta" href="index.html#start">开始游戏</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ==================== Hero ==================== -->
+    <section class="cl-hero" aria-labelledby="pageTitle">
+      <div class="container">
+        <p class="cl-crumb"><a href="index.html">首页</a><span>/</span>版本公告 · 历史版本记录</p>
+        <p class="eyebrow">VERSION ANNOUNCEMENT · 2026-12-23</p>
+        <h1 id="pageTitle">Zytter <span class="cl-ver-num">2.0</span> 正式版</h1>
+        <p class="cl-hero-lead">
+          学园激斗事件簿（Zytter）现代 C# 重制版正式定版 <strong>2.0</strong>。
+          本页收录 <strong>当前版本公告</strong>、对照红芽百科《历史版本更新日志》的原版版本收录说明，
+          以及从原版 v1.1c 到 v2.0 与重制版 2.0 的完整历史版本记录。
+        </p>
+        <div class="cl-chips" aria-label="版本信息">
+          <span class="cl-chip cl-chip-strong">当前版本 2.0</span>
+          <span class="cl-chip">正式定版 2026-12-23</span>
+          <span class="cl-chip">原版日志对照 v1.1c → v2.0</span>
+          <span class="cl-chip">赛季 [S1] 启程赛季</span>
+        </div>
+        <nav class="cl-toc" aria-label="页内目录">
+          <a href="#announcement">当前版本公告</a>
+          <a href="#history-compare">原版日志对照</a>
+          <a href="#version-20">2.0 新增与改进</a>
+          <a href="#v20-today">定版当日更新</a>
+          <a href="#remake-history">重制版版本记录</a>
+          <a href="#original-history">原版历史版本日志</a>
+        </nav>
+      </div>
+    </section>
+
+    <!-- ==================== 当前版本公告 ==================== -->
+    <section class="section" id="announcement">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="kicker">当前版本公告</p>
+          <h2>Zytter 2.0 正式版发布公告</h2>
+          <p class="section-sub">发布日期：2026 年 12 月 23 日 · 版本号：2.0 · 适用客户端：Windows / Android（Godot 4.8 C#） · 权威服务器：ASP.NET Core 10</p>
+        </header>
+
+        <article class="cl-panel reveal">
+          <p>
+            从原版 Java 版最终公开版本 <strong>v2.0beta（2021-07-02）</strong> 出发，由原版开发成员兼后续维护者叶子主持的现代 C# 重制项目，
+            即日起正式定版为 <strong>2.0</strong>。2.0 以原版最终规则与数值为基线，
+            对照红芽百科《学园激斗事件簿 · 历史版本更新日志》（v1.1c → v2.0）逐项复核，
+            完整保留原版 12 名英雄、36 个专属技能、39 条状态效果与 27 件商店物品的核心对战体系。
+          </p>
+          <p>
+            与原版日志相比，2.0 正式版主要完成了三件事：一是把原版散落在历史更新中的规则与平衡收拢到同一权威服务器与客户端中；
+            二是补齐现代平台能力——离线练习、AI 托管与平衡基准、断线重连、安卓端与静态官网；
+            三是在定版当日统一版本号为 2.0，并上线本「版本公告与历史版本记录」页面。
+          </p>
+          <div class="cl-stat-row">
+            <div><span>原版日志版本</span><strong>22</strong><small>v1.1c ~ v2.0</small></div>
+            <div><span>英雄 / 技能</span><strong>12 / 36</strong><small>全量规则还原</small></div>
+            <div><span>物品 / 状态</span><strong>27 / 39</strong><small>与核心数据同步</small></div>
+            <div><span>当前赛季</span><strong>S1</strong><small>启程赛季</small></div>
+          </div>
+          <p class="cl-note">
+            版本命名说明：2.0 是<strong>重制版</strong>的正式版本号；原版最终公开版本号为 v2.0beta（20210702）。
+            重制版赛季为独立的 [S1] 启程赛季（2026-12-01 至 2027-11-30），沿用「五胜定级」规则，不延续原版 2020–2021 的 S0–S3 赛季时间。
+          </p>
+        </article>
+
+        <div class="cl-highlight-grid">
+          <article class="cl-card reveal">
+            <span class="tag tag-pink">版本号统一</span>
+            <h3>全端版本号定为 2.0</h3>
+            <p>客户端工程版本 <code>2.0</code>、.NET 程序集版本 <code>2.0.0</code>、Android APK <code>versionCode 2 / versionName 2.0</code>、服务端 <code>/info Version 2.0</code>、官网数据与页面 <code>2.0</code> 保持一致。</p>
+          </article>
+          <article class="cl-card reveal">
+            <span class="tag tag-violet">规则基线</span>
+            <h3>以原版最终版本为准</h3>
+            <p>原版历史日志中反复调整过的数值，统一采用最终有效口径（如 v1.7 的 15(30) 点物理伤害掠夺、v1.9 的最后一轮常规平衡），并在「原版日志对照」中逐版本注明。</p>
+          </article>
+          <article class="cl-card reveal">
+            <span class="tag tag-pink">全新内容</span>
+            <h3>复苏类道具 2.0 改版</h3>
+            <p>复苏胶囊（3 金）与高级复苏胶囊（5 金，额外回复 5 生命）可解除九类不良效果，并在下一回合内免受五种控制；持有道具且【行动受限】时，回合开始前才会询问是否使用。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 原版日志对照 ==================== -->
+    <section class="section section-alt" id="history-compare">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="kicker">对照红芽百科《历史版本更新日志》</p>
+          <h2>原版 22 个历史版本的 2.0 收录说明</h2>
+          <p class="section-sub">
+            红芽百科《学园激斗事件簿/update》存档记录了 2019-11-01（v1.1c）至 2020-12-17（v1.9）共 21 个版本；
+            百科《学园激斗事件簿》主页另载 2021-07-02 的 v2.0 更新（原版最终公开版本 v2.0beta）。逐项对照结论如下。
+          </p>
+        </header>
+
+        <div class="table-wrap reveal">
+          <table class="data-table cl-table">
+            <thead>
+              <tr><th>原版版本</th><th>日期</th><th>标志性内容</th><th>2.0 正式版对应</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>v1.1c · v1.1e</strong></td>
+                <td>2019-11</td>
+                <td>魔王怒重做；复苏胶囊 / 高级复苏胶囊纳入「复苏类道具」，行动受限与复苏道具关系明确；第 32 回合前增加商店回合。</td>
+                <td><span class="tag tag-ok">已收录</span> 复苏类道具按 2.0 改版；第 32 回合商店保留。</td>
+              </tr>
+              <tr>
+                <td><strong>v1.2 ~ v1.2e</strong></td>
+                <td>2019-12 ~ 2020-01</td>
+                <td>行动力先手与同行动力房主先手；12 英雄与全部装备数值重做；穿透四舍五入；S0 启程测试赛季（5 胜定级）；安全更新。</td>
+                <td><span class="tag tag-ok">已收录</span> 行动力先手 / 定级赛 5 胜保留；赛季以重制版 [S1] 启程赛季呈现。</td>
+              </tr>
+              <tr>
+                <td><strong>v1.3 ~ v1.3c</strong></td>
+                <td>2020-01 ~ 2020-02</td>
+                <td>属性补偿与续航（第 6/13/20/27 回合生命上限 +4/+4/+5/+5 并回血、5% 物理减伤 ×4；低血 30% 回 7%）；结晶之力；图鉴攻略与赛季数据；吃装备；局内暂停；认输；加时赛禁回复类；商店回合可穿戴装备；回合耗尽判定。</td>
+                <td><span class="tag tag-ok">已收录</span> 结晶之力自动弹窗 / 按钮化；暂停与认输改为按钮；吃装备与加时限制保留。</td>
+              </tr>
+              <tr>
+                <td><strong>v1.4 ~ v1.4a</strong></td>
+                <td>2020-02</td>
+                <td>BUFF 图标显示剩余回合与层数；掠夺改按物理伤害累计；英雄与装备平衡；行动阶段 30 秒 / 排序 15 秒；结晶最晚激活延至 7 回合。</td>
+                <td><span class="tag tag-ok">已收录</span> 掠夺与数值按最终口径；结晶激活采用图鉴口径「5 回合或 20 点魔法伤害」。</td>
+              </tr>
+              <tr>
+                <td><strong>v1.5 ~ v1.5a</strong></td>
+                <td>2020-03</td>
+                <td>服务器接口与第三方社区；战绩显示产生时间；社区注册 <code>tp_*</code> 指令；认输口令 <code>-sur</code>（13 回合起）。</td>
+                <td><span class="tag tag-part">部分对应</span> 登录页支持官方 / 第三方服务器切换；认输 / 暂停按钮化；社区秘钥注册体系未复刻。</td>
+              </tr>
+              <tr>
+                <td><strong>v1.6</strong></td>
+                <td>2020-06</td>
+                <td>掉线检测与 <code>-disconnect</code> 退出对局。</td>
+                <td><span class="tag tag-up">已升级</span> 掉线不判负，自动转托管；全屏重连横幅与登录自动接回进行中房间。</td>
+              </tr>
+              <tr>
+                <td><strong>v1.7</strong></td>
+                <td>2020-09</td>
+                <td>每 15(30) 点物理伤害掠夺 1(2) 金币；二阶红月神杖（14% 最大生命）；学生会的会徽 30% 魔伤回血；英雄平衡；吃装备排除红月 / 会徽。</td>
+                <td><span class="tag tag-ok">已收录</span> 2.0 修复掠夺只计一次、整档结算与金币守恒；红月二阶与会徽效果保留。</td>
+              </tr>
+              <tr>
+                <td><strong>v1.8 ~ v1.8a</strong></td>
+                <td>2020-11</td>
+                <td>S2 天赋梦路赛季；游戏更名为《学园激斗事件簿》（Zytter 保留英文名）；老式 32 位 Windows 支持；结算界面优化。</td>
+                <td><span class="tag tag-ok">已收录</span> 名称与结算体系沿用；重制版覆盖 Windows（Godot 4.8）与 Android。</td>
+              </tr>
+              <tr>
+                <td><strong>v1.9</strong></td>
+                <td>2020-12-17</td>
+                <td>原版最后一次常规平衡：维多利娜 / 奕阳 / 刘晓释 / 张枫 / 张可汐 / 郑心予与装备最终数值；战斗 BGM 随机播放。</td>
+                <td><span class="tag tag-ok">已收录</span> 作为 2.0 平衡数值基线；BGM 整组洗牌随机播放。</td>
+              </tr>
+              <tr>
+                <td><strong>v2.0（v2.0beta）</strong></td>
+                <td>2021-07-02</td>
+                <td>S3 永恒之岛赛季预告；第三方服务器本地存储数据与邮箱秘钥注册；原版最终公开版本（2021-09 停止维护并闭源）。</td>
+                <td><span class="tag tag-base">规则基线</span> 重制版 2.0 按最终公开版本数值还原核心对战；社区秘钥与 S3 赛季线不在重制范围。</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="cl-note-panel reveal">
+          <h3>2.0 相对原版历史日志的口径说明</h3>
+          <ul class="check-list">
+            <li><strong>结晶之力</strong>：原版 v1.4a 曾把最晚激活时间延至 7 回合；重制版 2.0 采用红芽百科图鉴与最终设定口径「上场 5 回合或累计造成 20 点魔法伤害」，不设 7 回合上限，且只累计魔法伤害。</li>
+            <li><strong>金币掠夺</strong>：原版 v1.4 为 12 点起 / 单次 24、36 可掠多枚，v1.7 定为 15(30) 点物理伤害；重制版采用 v1.7 口径，并修复为只按主动造成物理伤害的一方整档结算（15 → 1 金、30 → 2 金），金币被掠夺后允许透支为负以保证守恒。</li>
+            <li><strong>复苏类道具</strong>：原版 v1.3 为仅解除行动受限并 3 回合免疫控制；2.0 正式版改为解除九类不良效果 + 下一回合内免受【完全行动不能】【行动受限】【战斗不能】【施法不能】【攻击不能】的控制，且准备阶段仅在持有道具并处于【行动受限】时询问。</li>
+            <li><strong>加时赛商店</strong>：沿用 v1.3c「不再出售回复类道具」，并将复苏胶囊、高级复苏胶囊也归入回复类道具禁售；其余装备仍可购买与「吃装备」。</li>
+            <li><strong>口令与社区</strong>：原版 v1.5a 的 <code>tp_*</code> 社区注册、邮箱秘钥、<code>-sur</code>/<code>-p</code>/<code>-r</code> 等文本口令，在重制版以界面按钮、服务器接口与登录页官方 / 第三方服务器切换实现；社区秘钥体系未纳入 2.0。</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 2.0 新增与改进 ==================== -->
+    <section class="section" id="version-20">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="kicker">2.0 新增与改进</p>
+          <h2>重制版 2.0 带来了什么</h2>
+          <p class="section-sub">在原版最终规则之上，2.0 正式版完整实现权威服务器对战闭环，并补齐 AI、断线重连、移动端、官网图鉴与版本记录。</p>
+        </header>
+
+        <div class="feature-grid">
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>
+            </div>
+            <h3>引擎与平台</h3>
+            <p>Godot 4.8（C#）客户端 + ASP.NET Core 10 SignalR 权威服务器 + SQLite / EF Core 10；Windows 与 Android 双端；官方服务器 <code>https://zytterserver.redbud.fun</code>，官网 <code>https://zytter.redbud.fun</code>，官网数据由核心数据自动生成。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6l7-3z"/><path d="M9 12l2 2 4-4"/></svg>
+            </div>
+            <h3>玩法与平衡</h3>
+            <p>完整 BP 禁选 / 排序 / 35 回合对战 / 商店成长与吃装备 / 结晶之力 / 神谕 / 掠夺 / 复苏；交替先手、成长回血；结晶激活修正为「5 回合或 20 点魔法伤害」；灼烧、紫月 / 二阶红月归属原施法者；新星冲刺偷甲仅下回合生效且换人安全；掠夺 15(30) 物理伤害整档结算。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="7" r="3"/><path d="M5 21v-2a5 5 0 015-5h4a5 5 0 015 5v2"/></svg>
+            </div>
+            <h3>AI 与托管</h3>
+            <p>逐英雄攻略行动决策表、BP 体系画像、斩杀线威胁模型与装备 / 商店策略；10 账号 × 1000 局 AI 平衡基准；对战托管与单人练习；修复 AI 换装死循环（装备排序评估忽略自身已穿防装 + 同回合换装护栏）。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16v12H4z"/><path d="M8 10h8M8 14h5"/></svg>
+            </div>
+            <h3>对局体验与修复</h3>
+            <p>伤害溢出完整显示并标注「溢出 X 点」、0 伤害也记日志；【战斗不能】仍可使用消耗品；被抵挡的控制输出结构化提示（夜宴之声 / 复苏抵挡不打断时光沙漏）；对局日志从 BP 开始记录，含来源、伤害类型、公主号令剩余禁卫军与个人结算；闪避判定日志修正。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12a7 7 0 0112-5"/><path d="M19 12a7 7 0 01-12 5"/><path d="M17 3v4h-4M7 21v-4h4"/></svg>
+            </div>
+            <h3>联网、账号与赛季</h3>
+            <p>注册 / 登录、官方与第三方服务器切换、重复登录检测、双方确认匹配、匹配期间隐藏对手身份、取消匹配；掉线转托管 + 全屏 5 秒倒计时重连横幅并支持立即重试，重登后自动接回进行中对局；Elo / Rating / 五胜定级、历史战绩、英雄胜率与 BP 统计。</p>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon" aria-hidden="true">
+              <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>
+            </div>
+            <h3>界面、移动端与官网</h3>
+            <p>明亮粉白主题全套界面、设置窗口（全屏 / 分辨率 / 音量）、BP 与商店预览、图鉴攻略新版式与技能说明、手机长按 Tooltip、战斗动效与飘字、结算界面导出日志（安卓写入公共 Download）；离线模式；本版本公告与历史版本记录页上线。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 定版当日更新 ==================== -->
+    <section class="section section-alt" id="v20-today">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="kicker">2.0 定版当日更新</p>
+          <h2>2026-12-23 更新摘要</h2>
+          <p class="section-sub">以下为 2.0 正式版定版当日随版本号一并落地的规则、修复与官网内容。</p>
+        </header>
+
+        <div class="cl-grid">
+          <article class="cl-card reveal">
+            <span class="tag tag-pink">规则</span>
+            <h3>复苏类道具 2.0 改版</h3>
+            <ul class="check-list">
+              <li>解除九类不良效果：烈日之箭灼烧、新星冲刺被偷护甲、冰雪十字 / 风之结界 / 天圆地方 / 裂缝控制、强力剥削减甲、予恋之花限制、仍生效中的神谕规则（已违反神谕损失的护甲不返还）。</li>
+              <li>下一回合内免受【完全行动不能】【行动受限】【战斗不能】【施法不能】【攻击不能】控制；无法抵挡【魔王怒】。</li>
+              <li>被复苏 / 夜宴之声抵挡的控制不再打断【时光沙漏】；回合开始前仅在持有复苏类道具且处于【行动受限】时询问是否使用。</li>
+              <li>复苏胶囊 3 金、高级复苏胶囊 5 金（额外回复 5 点生命）；复苏类属于回复类道具，加时赛商店禁售。</li>
+            </ul>
+          </article>
+          <article class="cl-card reveal">
+            <span class="tag tag-violet">修复</span>
+            <h3>AI 换装死循环</h3>
+            <p>装备排序 / 换装评估改为忽略自身已穿防装的稳定口径（并按敌方伤害画像判定体系），穿上抗性装不会再立刻被自评为「安全」而换回输出装；同时为同一回合同一英雄设置最多 2 次自动换装护栏，并修复一阶 / 二阶红月互穿。</p>
+          </article>
+          <article class="cl-card reveal">
+            <span class="tag tag-violet">修复</span>
+            <h3>金币掠夺与闪避日志</h3>
+            <p>掠夺只按主动造成物理伤害的一方累计，每 15 点整档结算（15 → 1 金、30 → 2 金、45 → 3 金），金币不足时允许透支为负保持守恒；闪避掷骰失败时日志标注防守方的【闪现】/【闪现+】判定，不再误报「无闪避能力」。</p>
+          </article>
+          <article class="cl-card reveal">
+            <span class="tag tag-pink">版本</span>
+            <h3>版本号与官网</h3>
+            <p>客户端 <code>config/version="2.0"</code>、APK <code>versionName 2.0 / versionCode 2</code>、服务端 <code>/info Version 2.0</code>、程序集版本 <code>2.0.0</code>、官网 meta 与首页版本文字统一为 2.0；新增本页并接入首页导航、页脚与站点地图。</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 重制版版本记录 ==================== -->
+    <section class="section" id="remake-history">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="kicker">重制版版本记录</p>
+          <h2>从现代 C# 重制到 2.0 正式版</h2>
+          <p class="section-sub">重制项目由原版作者叶子主持，以下按版本里程碑摘录重制版 2.0 的演进过程。</p>
+        </header>
+
+        <div class="cl-timeline">
+          <article class="cl-ver is-current reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v2.0 正式版</span>
+              <span class="cl-ver-date">2026-12-23</span>
+              <h3>正式定版 · 复苏改版 · 官网版本公告上线</h3>
+            </header>
+            <ul>
+              <li>全端版本号定为 2.0（客户端工程、.NET 程序集、Android、服务器、官网）。</li>
+              <li>复苏类道具定稿：九类不良解除 + 下一回合五种免控；准备阶段仅持有道具且行动受限时询问。</li>
+              <li>AI 换装死循环修复、金币掠夺修复、闪避判定日志修复。</li>
+              <li>官网新增「版本公告与历史版本记录」页面；官网道具 / 状态数据与核心数据重新同步。</li>
+              <li>验证：Core 单元测试 162/162、服务端集成测试 8/8；服务端发布与 Android APK 重建。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v2.0 开发线</span>
+              <span class="cl-ver-date">2026-12-16 ~ 2026-12-22</span>
+              <h3>引擎升级 · 实机反馈迭代 · AI 与重连体系</h3>
+            </header>
+            <ul>
+              <li><strong>12-16 ~ 12-17</strong>：升级 Godot 4.8 与 .NET 10；设置窗口（全屏 / 分辨率 / 音量）、BP / 商店预览、ELO 结算界面与历史战绩、掉线回登录与热身倒计时修复。</li>
+              <li><strong>12-19</strong>：离线单人模式；战斗受击动效与分类型飘字；图鉴攻略；官方域名与静态官网上线；登录页官方 / 第三方服务器切换；AI 禁选体系与购物策略；魔王怒 100 数字判定（10% 起手 / 失败 +5%）。</li>
+              <li><strong>12-20</strong>：AI 基准 10 账号 × 1000 局；英雄统计（胜率 / BP 率）；属性面板即时同步；结晶激活修正为 5 回合或 20 点魔法伤害；灼烧伤害统计与紫月 / 二阶红月归属；新星冲刺偷甲仅下回合且换人安全；回合耗尽修复（打满 35 回合）；托管、交替先手、成长回血；匹配隐藏对手身份；五胜定级；安卓日志写入公共 Download。</li>
+              <li><strong>12-22</strong>：掉线重连（掉线转托管不判负、全屏 5 秒重试横幅、登录自动接回）；居中弹窗高度自适应；图鉴攻略新版式与技能说明；手机长按 Tooltip；结算定级排版；对局日志补全（BP 开头、伤害类型 / 来源、公主号令剩余禁卫军、个人结算）；AI 斩杀线模型、商店重做与装备升级替换；控制抵挡文案；战斗不能可用消耗品；伤害溢出与 0 伤害日志；金币掠夺修复；闪避日志；复苏增强。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">重制起点</span>
+              <span class="cl-ver-date">2026-08-21</span>
+              <h3>现代 C# 重制版首次提交</h3>
+            </header>
+            <ul>
+              <li>以 Godot C# 客户端 + ASP.NET Core SignalR 服务器 + SQLite / EF Core 重建规则引擎、禁选、回合对战、商店、匹配与赛季排行。</li>
+              <li>迁移原版美术与音频资源，建立无状态客户端 / 权威服务器架构与测试工程（Core 单元测试、Server 集成测试、AI 基准工具）。</li>
+            </ul>
+          </article>
+        </div>
+        <p class="cl-note">重制版版本线从 2.0 正式版开始对外编号；此前 2026-12-16 至 12-22 的迭代作为 2.0 开发线合并记录。</p>
+      </div>
+    </section>
+
+    <!-- ==================== 原版历史版本日志 ==================== -->
+    <section class="section section-alt" id="original-history">
+      <div class="container">
+        <header class="section-head reveal">
+          <p class="kicker">历史版本记录 · 原版</p>
+          <h2>《学园激斗事件簿》历史版本更新日志</h2>
+          <p class="section-sub">
+            据红芽百科《学园激斗事件簿/update》存档（v1.1c 至 v1.9）与《学园激斗事件簿》主页（v2.0）整理摘录。
+            原版由 Team Zy 开发、叶子维护，2021 年 9 月停止维护并闭源，最终公开版本为 v2.0beta（20210702）。
+          </p>
+        </header>
+
+        <div class="cl-timeline cl-original">
+          <article class="cl-ver cl-ver-final reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v2.0 · v2.0beta</span>
+              <span class="cl-ver-date">2021-07-02</span>
+              <h3>原版最终公开版本 · S3 永恒之岛与第三方服务器数据自存</h3>
+            </header>
+            <ul>
+              <li>S2 天赋梦路赛季结束预告，S3 永恒之岛赛季启动（2021-08-01 至 2022-06-30），天梯积分继承系数 0.35。</li>
+              <li>建议所有第三方服务器更新至此版本；优化数据结构，尝试在第三方服务器本地储存游戏数据，不再统一读取官方数据。</li>
+              <li>第三方社区注册服务器需使用玩家账号指定、通过邮箱发放的秘钥；拒绝 192 / 172 / 127 等内网注册权限。</li>
+              <li>原版最终公开版本；2021 年 9 月停止维护并闭源。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.9</span>
+              <span class="cl-ver-date">2020-12-17</span>
+              <h3>原版最后一次常规平衡性更新</h3>
+            </header>
+            <ul>
+              <li>战斗界面 BGM 改为随机播放。</li>
+              <li>维多利娜：攻击 6、护甲 1、魔防 2；圣歌持续 3 回合。</li>
+              <li>奕阳：烈日之箭可触发二阶红月 / 紫月；暗影之刺判定改为行动力个位数且不再无视行动力；屠杀之风判定改生命个位数并额外 +2 行动力。</li>
+              <li>刘晓释：界限突破新增魔法回复 +1，魔王怒消耗降至 1；张枫：修复风之结界连续两次行动受限。</li>
+              <li>张可汐：汐之抉择加成提高，冰雪十字耗蓝随成长提升（上限 10），冰之羽翼叠加不再重置累计、破碎 / 结束回复 60% 累计伤害；郑心予：礼赞 / 予恋之花 2 蓝、流星 9 蓝。</li>
+              <li>装备：二阶红月不再触发紫月；鹰角弓普通攻击伤害 +42%；维多利娜长袍 +3 物甲；圣月斗篷 +3 魔防（4 金）。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.8a</span>
+              <span class="cl-ver-date">2020-11-24</span>
+              <h3>更名为《学园激斗事件簿》</h3>
+            </header>
+            <ul>
+              <li>游戏中文名由 Zytter 更名为《学园激斗事件簿》，Zytter 保留为英文名。</li>
+              <li>新增老式 32 位 Windows 系统启动支持；修复文本错误与崩溃问题。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.8</span>
+              <span class="cl-ver-date">2020-11-01</span>
+              <h3>S2 天赋梦路赛季</h3>
+            </header>
+            <ul>
+              <li>S1 勇士长歌赛季结束，赛季数据重置，天梯积分继承系数 0.35；S2 天赋梦路赛季启动（2020-11-01 至 2021-07-31）。</li>
+              <li>结算界面显示信息更全面；修复更改 ID 后无法查询旧 ID 战绩。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.7</span>
+              <span class="cl-ver-date">2020-09-20</span>
+              <h3>掠夺规则最终版 · 二阶红月 · 会徽吸血</h3>
+            </header>
+            <ul>
+              <li>只有在造成 15（30）点物理伤害时才能掠夺对方 1（2）块金币。</li>
+              <li>郈与却星月奇迹 / 结晶加成调整；谢悠涵天圆地方蓝耗 +2；苏璟静闪现+ 无视行动力、光炽剑结晶改为伤害 +3 / 回复 +2；公主号令不再抵消紫月伤害；张可汐冰雪十字成长耗蓝。</li>
+              <li>学生会的会徽新增唯一被动：造成魔法伤害时回复该伤害 30% 的生命；红月神杖可购买两次升级为二阶红月神杖（每次伤害附加对方最大生命 14% 魔法伤害，禁卫军不抵消，拥有二阶后不可再买一阶）。</li>
+              <li>吃装备机制：移出红月神杖与学生会会徽。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.6</span>
+              <span class="cl-ver-date">2020-06-11</span>
+              <h3>掉线检测与社区连接修复</h3>
+            </header>
+            <ul>
+              <li>新增掉线检测机制：有玩家掉线时，另一方可输入 <code>-disconnect</code> 退出当前对局并返回主界面。</li>
+              <li>修复第三方社区密码 / 禁止连接 / <code>flush</code> / 本地 IP 注册 / 取消服务器密码等问题。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.5a</span>
+              <span class="cl-ver-date">2020-03-25</span>
+              <h3>第三方社区列表 · 认输口令</h3>
+            </header>
+            <ul>
+              <li>完善第三方服务器列表：密码验证、禁止连接列表中已有服务器。</li>
+              <li>新增 <code>tp_login / tp_regserver / tp_cancel / tp_show / tp_cg_*</code> 社区注册指令。</li>
+              <li>新增认输口令 <code>-sur</code>（第 13 回合起可用），回合结束判负。</li>
+              <li>修复结算天梯增减为 0、技术得分显示为 0 与版本号不同步。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.5</span>
+              <span class="cl-ver-date">2020-03-16</span>
+              <h3>第三方服务器接口开放</h3>
+            </header>
+            <ul>
+              <li>提供 Zytter 服务器接口，开放第三方社区服务器；第三方对局不影响账号数据，但记入战绩列表。</li>
+              <li>战绩面板显示比赛记录产生时间。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.4a</span>
+              <span class="cl-ver-date">2020-02-05</span>
+              <h3>时间与英雄数值平衡</h3>
+            </header>
+            <ul>
+              <li>夜宴之声叠加算法修复；定级赛隐藏 BestElo 查询修复。</li>
+              <li>行动阶段 30 秒；英雄排序 15 秒；结晶之力最晚激活时间延至 7 回合（后续口径见上方说明）。</li>
+              <li>郑心予流星 12、礼赞 5 蓝、予恋之花 7 蓝；奕阳技能 5 蓝、结晶第一分支改为魔法穿透 +30%；郈与却 / 谢悠涵 / 张可汐数值调整。</li>
+              <li>鹰角弓 4 金、新叶传教者手札 8 金、维多利娜长袍与圣月斗篷 3 金。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.4</span>
+              <span class="cl-ver-date">2020-02-02</span>
+              <h3>BUFF 图标重做 · 紫月 / 灼烧判定修复</h3>
+            </header>
+            <ul>
+              <li>BUFF 图标重做，可显示剩余回合数、解放真名与汐之抉择层数。</li>
+              <li>奕阳灼烧与紫月神杖被动在生命为 0 时不生效；修复罗天杰 / 刘珂明技能无法触发紫月。</li>
+              <li>掠夺改为最低累计 12 点物理伤害，单次 24 / 36 可一次性掠夺 2 / 3 块（后于 v1.7 调整为 15 / 30）。</li>
+              <li>张可汐冰之羽翼叠加时清除已累计伤害。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.3c</span>
+              <span class="cl-ver-date">2020-01-31</span>
+              <h3>吃装备 · 局内暂停 · 图鉴攻略</h3>
+            </header>
+            <ul>
+              <li>加时赛新机制「将装备吃掉」：重复购买已拥有装备永久获得其效果（紫月神杖、破军之矛、坚韧者之盾、夜宴之声不适用；每局限一次）。</li>
+              <li>新增 <code>-p</code> / <code>-r</code> 局内暂停（1 分钟，每局 3 次）；完成结晶任务自动弹窗激活。</li>
+              <li>商店回合时长 22 / 17 秒；加时赛不再出售回复类道具（回复药与魔力填充剂）；商店回合可穿戴装备。</li>
+              <li>新增物品图鉴并与英雄图鉴合并为「图鉴攻略」，显示 BP 率 / 场次 / 胜率；新增赛季数据面板；匹配最长 5 分钟；主界面按钮调整。</li>
+              <li>回合耗尽判定：英雄数量 → 生命百分比 → 具体生命 → 房主。</li>
+              <li>奕阳判定 / 暗影之刺 10、郈与却云霄之巅 +4 攻、谢悠涵洁净之灵无视行动力；坚韧者之盾 25%、长剑 30% 穿透、紫月与红月重做。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.3b</span>
+              <span class="cl-ver-date">2020-01-15</span>
+              <h3>结晶之力上线</h3>
+            </header>
+            <ul>
+              <li>新机制「激活结晶之力」：英雄上场 5 回合或累计造成 20 点魔法伤害后，可用 <code>-jh</code> 从 3 个分支中选择 1 个强化技能（郑心予、苏璟静、郈与却、奕阳）。</li>
+              <li>修复谢悠涵洁净之灵与杨圣诺新星冲刺不同步问题。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.3a</span>
+              <span class="cl-ver-date">2020-01-09</span>
+              <h3>冰之羽翼破碎 · 予恋之花调整</h3>
+            </header>
+            <ul>
+              <li>对战界面显示生命 / 魔法上限；修复 Rating 负值与第二次对局 NULL 传输问题。</li>
+              <li>郑心予予恋之花：减伤 80%、限制对方仅普攻 2 回合；若当回合减伤则回合末无法获得魔法回复。</li>
+              <li>张可汐冰之羽翼累计免疫 20 点伤害后破碎，每次使用减少 20 累计伤害，持续回合可叠加。</li>
+              <li>修复苏璟静光炽剑命中冰之羽翼状态时无法回血与附加魔法伤害。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.3</span>
+              <span class="cl-ver-date">2020-01-07</span>
+              <h3>S1 勇士长歌赛季 · 属性补偿与续航</h3>
+            </header>
+            <ul>
+              <li>S0 启程测试赛季结束（积分继承 0.35、技术得分清零、段位未定级）；S1 勇士长歌赛季启动（2020-01-07 至 2020-10-31）；BGM 更换为 DOTA2 勇士长歌音乐包。</li>
+              <li>新机制「属性补偿与续航」：第 6 / 13 / 20 / 27 回合提升生命上限 +4 / +4 / +5 / +5 并回复等量生命，每次附赠 5% 物理伤害减免（最高 20%）；每回合末生命低于 30% 回复 7% 最大生命。</li>
+              <li>时间调整：禁用 10 秒、选人 20 秒、热身 20 秒、决定行动 25 秒、商店 17 秒（加时 12 秒）。</li>
+              <li>英雄重做与调整：郑心予、张枫、维多利娜、刘珂明、郈与却、罗天杰、奕阳、刘晓释、杨圣诺新星冲刺、张可汐、谢悠涵、苏璟静。</li>
+              <li>物品调整：复苏类道具不再消除其他减益（仅解除行动受限并 3 回合免控）；药水、魔力填充剂、胶囊、紫月 / 红月 / 鹰角弓 / 坚韧者之盾 / 会徽 / 破军 / 猎杀者匕首 / 夜宴之声等数值。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.2e</span>
+              <span class="cl-ver-date">2020-01-01</span>
+              <h3>安全性更新</h3>
+            </header>
+            <ul>
+              <li>修复由漏洞引起的服务器崩溃；更新后 1.2d 及更低版本无法登录游戏。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.2d</span>
+              <span class="cl-ver-date">2019-12-11</span>
+              <h3>S0 启程测试赛季开启</h3>
+            </header>
+            <ul>
+              <li>S0 启程测试赛季开启：打赢 5 局天梯匹配即可激活天梯积分与段位。</li>
+              <li>重构天梯积分、优化战斗总结面板与行动力算法；修复 BP 跳选问题。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.2c</span>
+              <span class="cl-ver-date">2019-12-09</span>
+              <h3>穿透算法与战斗时序修复</h3>
+            </header>
+            <ul>
+              <li>修复完全行动不能 / 行动受限跳回合与 BP 放弃导致卡死。</li>
+              <li>物理 / 魔法穿透改为四舍五入计算，修复穿透过高导致伤害为 0 或负数。</li>
+              <li>郑心予予恋之花减伤取整；奕阳灼烧在回合开始阶段击杀目标后不再让其行动；张可汐冰雪十字伤害 4；杨圣诺新星冲刺与星辰陨落蓝耗 5；谢悠涵洁净之灵 / 时光回溯修正。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.2b</span>
+              <span class="cl-ver-date">2019-12-08</span>
+              <h3>神谕重做 · 装备全面改版</h3>
+            </header>
+            <ul>
+              <li>维多利娜复活歌姬重做并更名为「神谕」：指定规则，对方下回合必须遵守，否则永久失去 1 点物理护甲。</li>
+              <li>装备大幅调整：紫月神杖、红月神杖、长剑-朝醉青烟、鹰角弓（36% 普攻伤害）、狩猎者匕首、破军之矛、新叶传教者手札、坚韧者之盾（25% 物理减伤）、守护之戒、耐久光环、学生会的会徽、夜宴之声（可抵挡 3 次完全行动不能 / 行动受限 / 战斗不能）。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.2a</span>
+              <span class="cl-ver-date">2019-12-05</span>
+              <h3>掠夺改为物理伤害 · 多英雄重做</h3>
+            </header>
+            <ul>
+              <li>掠夺改为每造成 10 点物理伤害掠夺金币，不再按任意伤害。</li>
+              <li>张枫一秒十三刀 10 蓝、审判之斩重做（110% 已损失生命）；郈与却强力剥削重做（-4 护甲 2 回合）、云霄之巅；张可汐 / 郑心予 / 谢悠涵天圆地方与时光回溯；刘珂明月光剑 6 蓝；奕阳三技能重做。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.2</span>
+              <span class="cl-ver-date">2019-12-03</span>
+              <h3>行动力算法与复苏类道具说明</h3>
+            </header>
+            <ul>
+              <li>明确行动力算法：行动力高者先行动；相同时匹配房间拥有者先手；双方同时使用无视行动力技能时同样由房主先手。</li>
+              <li>明确复苏类道具「回合开始前可用」。</li>
+              <li>刘晓释解放真名、杨圣诺星辰陨落可叠加、张枫风之结界、罗天杰闪现不叠加、郈与却先入为主 / 强力剥削可叠加、谢悠涵洁净之灵、张可汐冰之羽翼可叠加、郑心予流星 6 与予恋之花可叠加、刘珂明剑舞蓝耗 +2。</li>
+              <li>苏璟静光炽剑 / 公主号令重做；魔力填充剂从百分比改为固定数值。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.1e</span>
+              <span class="cl-ver-date">2019-11-22</span>
+              <h3>第 32 回合商店</h3>
+            </header>
+            <ul>
+              <li>在第 32 回合前增加 1 个【商店回合】。</li>
+            </ul>
+          </article>
+
+          <article class="cl-ver reveal">
+            <header class="cl-ver-head">
+              <span class="cl-ver-tag">v1.1c</span>
+              <span class="cl-ver-date">2019-11-01</span>
+              <h3>魔王怒重做 · 复苏类道具定义</h3>
+            </header>
+            <ul>
+              <li>刘晓释魔王怒重做：30% 几率秒杀，击杀回满魔法，每使用一次增加 10% 几率。</li>
+              <li>复苏胶囊 / 高级复苏胶囊新增「复苏类道具」定义，明确其与【行动受限】的关系；重写行动受限说明。</li>
+            </ul>
+          </article>
+        </div>
+
+        <p class="cl-note">
+          来源说明：原版日志摘录自红芽百科（wiki.wrss.org）《学园激斗事件簿/update》与《学园激斗事件簿》页面存档；
+          早期 v1.1c 之前的版本未包含在该 update 存档中。原版版权归 Team Zy / 叶子与红芽计划所有；重制版 2.0 以 AGPL v3 发布。
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div class="footer-brand">
+        <img src="assets/img/ui/logo.png" width="40" height="40" alt="">
+        <div>
+          <strong>学园激斗事件簿 · Zytter</strong>
+          <p>© 2014-至今 Project Redbud. 使用 AGPL v3 许可证发布。</p>
+        </div>
+      </div>
+      <nav class="footer-links" aria-label="页脚导航">
+        <a href="index.html#play">玩法指南</a>
+        <a href="index.html#heroes">英雄图鉴</a>
+        <a href="index.html#items">商店物品</a>
+        <a href="index.html#ranked">赛季天梯</a>
+        <a href="changelog.html">版本公告</a>
+      </nav>
+      <p class="footer-site">官方网站：<a href="https://zytter.redbud.fun">https://zytter.redbud.fun</a></p>
+    </div>
+  </footer>
+
+  <script src="assets/js/app.js"></script>
+</body>
+</html>

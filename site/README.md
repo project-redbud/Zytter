@@ -7,6 +7,7 @@
 ```
 site/
 ├─ index.html               # 单页官网（玩法指南 / 英雄图鉴 / 商店物品 / 赛季天梯 / 开始游戏）
+├─ changelog.html           # 版本公告（当前版本 2.0 公告 + 原版历史版本日志与重制版记录）
 ├─ favicon.png
 ├─ robots.txt
 ├─ sitemap.xml

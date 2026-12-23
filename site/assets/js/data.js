@@ -1010,7 +1010,7 @@ window.ZYTTER_DATA = {
     }
   ],
   "meta": {
-    "version": "2.0-remake",
+    "version": "2.0",
     "site": "https://zytter.redbud.fun",
     "seasonTitle": "学园激斗事件簿",
     "seasonName": "启程赛季",
